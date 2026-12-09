@@ -1,0 +1,91 @@
+{
+  "appId": "id.klinikwijaya.emr",
+  "productName": "Klinik Wijaya",
+  "copyright": "Copyright © 2026 Klinik Wijaya",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "dist-server/**/*",
+    "electron/**/*",
+    "firebase-applet-config.json",
+    "package.json"
+  ],
+  "asar": true,
+  "win": {
+    "signAndEditExecutable": false,
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "msi",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "Klinik-Wijaya-${version}-${target}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Klinik Wijaya"
+  },
+  "msi": {
+    "oneClick": false,
+    "perMachine": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Klinik Wijaya"
+  },
+  "linux": {
+    "icon": "electron/icon.png",
+    "category": "MedicalSoftware;Office;",
+    "maintainer": "Klinik Wijaya <klinikwijayacinangga@gmail.com>",
+    "synopsis": "Sistem Informasi Klinik, Rekam Medis EMR, Apotek, Lab, Kasir & Rawat Inap",
+    "description": "Aplikasi Desktop Klinik Wijaya terintegrasi SATUSEHAT, Pendaftaran WhatsApp, Apotek & BMHP, Laboratorium, Kasir, Rawat Inap, Absensi & Akuntansi.",
+    "artifactName": "Klinik-Wijaya-${version}-linux-${arch}.${ext}",
+    "desktop": {
+      "entry": {
+        "Name": "Klinik Wijaya",
+        "GenericName": "Sistem Klinik & Rekam Medis",
+        "Comment": "Sistem Rekam Medis EMR, Apotek, Lab, Kasir & Rawat Inap Klinik Wijaya",
+        "Categories": "Office;MedicalSoftware;",
+        "StartupWMClass": "Klinik Wijaya"
+      }
+    },
+    "target": [
+      {
+        "target": "deb",
+        "arch": ["x64"]
+      },
+      {
+        "target": "AppImage",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "deb": {
+    "packageCategory": "misc",
+    "priority": "optional",
+    "depends": [
+      "libgtk-3-0",
+      "libnotify4",
+      "libnss3",
+      "libxss1",
+      "libxtst6",
+      "xdg-utils",
+      "libatspi2.0-0",
+      "libuuid1",
+      "libsecret-1-0"
+    ]
+  }
+}

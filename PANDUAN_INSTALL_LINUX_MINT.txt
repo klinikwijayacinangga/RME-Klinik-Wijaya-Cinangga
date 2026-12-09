@@ -1,0 +1,35 @@
+PANDUAN INSTALASI KLINIK WIJAYA DI LINUX MINT (21 / 22 / LMDE)
+=================================================================
+
+Tersedia 2 cara paling mudah untuk memasang Klinik Wijaya di Linux Mint:
+
+-----------------------------------------------------------------
+CARA 1: INSTALASI CEPAT 1-KLIK (MENU START + SHORTCUT DESKTOP)
+-----------------------------------------------------------------
+Cocok jika ingin langsung jalan tanpa mengunduh paket Electron besar:
+
+1. Buka Terminal di dalam folder aplikasi ini (klik kanan di dalam folder -> "Open in Terminal").
+2. Jalankan perintah berikut:
+     chmod +x *.sh && ./INSTALL_KLINIK_MINT.sh
+3. Selesai! Buka dari Menu Start Linux Mint -> ketik "Klinik Wijaya" atau klik ganda ikon di Desktop.
+   - Otomatis membuka port 3000 pada Firewall UFW agar HP & PC lain di Wi-Fi Router bisa langsung tersambung.
+   - Mendukung layanan otomatis latar belakang (systemd) saat komputer dinyalakan.
+
+-----------------------------------------------------------------
+CARA 2: MEMBUAT & MEMASANG FILE INSTALLER .DEB (SEPERTI .EXE)
+-----------------------------------------------------------------
+Cocok untuk membuat file paket ".deb" (bisa diklik ganda lewat GDebi Package Installer di Linux Mint) dan file portabel ".AppImage":
+
+1. Buka Terminal di dalam folder aplikasi ini.
+2. Jalankan:
+     chmod +x *.sh && ./BUILD_INSTALLER_LINUX_MINT.sh
+3. Hasil installer akan tersimpan di folder "release/":
+   - Klinik-Wijaya-1.0.0-linux-amd64.deb  -> Klik ganda untuk pasang via GDebi, atau jalankan:
+       sudo apt install ./release/Klinik-Wijaya-*.deb
+   - Klinik-Wijaya-1.0.0-linux-x86_64.AppImage -> Klik kanan -> Properties -> Permissions -> "Allow executing file as program", lalu klik ganda untuk langsung jalan!
+
+-----------------------------------------------------------------
+TIPS MULTI-PC & KONEKSI HP VIA WIFI DI LINUX MINT
+-----------------------------------------------------------------
+Jika Firewall (UFW) di Linux Mint aktif, buka port 3000 agar komputer dokter/loket dan HP lain bisa terhubung:
+  sudo ufw allow 3000/tcp

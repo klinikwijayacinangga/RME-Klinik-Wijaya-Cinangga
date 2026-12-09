@@ -1,0 +1,497 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* 1. Aero Aurora (Default Light) */
+    --aero-glass-bg: rgba(232, 244, 248, 0.78);
+    --aero-glass-border: rgba(255, 255, 255, 0.62);
+    --aero-glass-outer: rgba(15, 36, 54, 0.42);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.56) 0%,
+      rgba(220, 240, 248, 0.30) 46%,
+      rgba(174, 214, 232, 0.24) 50%,
+      rgba(205, 234, 245, 0.38) 100%
+    );
+    --aero-accent: #0f766e;
+    --aero-accent-hover: #14968c;
+    --aero-accent-deep: #0b5e58;
+    --aero-backdrop-overlay: rgba(8, 28, 42, 0.38);
+  }
+
+  /* 2. Aero Pearl (Light Crystal Silver-Blue) */
+  html.theme-aero-pearl {
+    --aero-glass-bg: rgba(244, 248, 252, 0.80);
+    --aero-glass-border: rgba(255, 255, 255, 0.80);
+    --aero-glass-outer: rgba(100, 128, 156, 0.32);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(232, 242, 252, 0.54) 48%,
+      rgba(212, 228, 246, 0.46) 52%,
+      rgba(235, 244, 252, 0.68) 100%
+    );
+    --aero-accent: #0369a1;
+    --aero-accent-hover: #0284c7;
+    --aero-accent-deep: #075985;
+    --aero-backdrop-overlay: rgba(215, 232, 247, 0.45);
+  }
+
+  /* 3. Aero Emerald (Light Clinical Green) */
+  html.theme-aero-emerald {
+    --aero-glass-bg: rgba(236, 248, 243, 0.78);
+    --aero-glass-border: rgba(255, 255, 255, 0.65);
+    --aero-glass-outer: rgba(16, 60, 44, 0.36);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.60) 0%,
+      rgba(214, 244, 232, 0.36) 48%,
+      rgba(182, 228, 210, 0.28) 52%,
+      rgba(212, 242, 230, 0.44) 100%
+    );
+    --aero-accent: #047857;
+    --aero-accent-hover: #059669;
+    --aero-accent-deep: #065f46;
+    --aero-backdrop-overlay: rgba(8, 42, 32, 0.40);
+  }
+
+  /* 4. Aero Sapphire (Light Corporate Blue) */
+  html.theme-aero-sapphire {
+    --aero-glass-bg: rgba(234, 242, 252, 0.78);
+    --aero-glass-border: rgba(255, 255, 255, 0.68);
+    --aero-glass-outer: rgba(30, 58, 138, 0.36);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.66) 0%,
+      rgba(214, 230, 252, 0.38) 48%,
+      rgba(186, 212, 248, 0.32) 52%,
+      rgba(218, 233, 254, 0.48) 100%
+    );
+    --aero-accent: #1d4ed8;
+    --aero-accent-hover: #2563eb;
+    --aero-accent-deep: #1e40af;
+    --aero-backdrop-overlay: rgba(15, 29, 68, 0.42);
+  }
+
+  /* 5. Aero Rosewood (Light Warm Rose-Terracotta) */
+  html.theme-aero-rosewood {
+    --aero-glass-bg: rgba(252, 242, 244, 0.80);
+    --aero-glass-border: rgba(255, 255, 255, 0.72);
+    --aero-glass-outer: rgba(136, 19, 55, 0.30);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.68) 0%,
+      rgba(252, 224, 230, 0.42) 48%,
+      rgba(244, 202, 212, 0.32) 52%,
+      rgba(250, 226, 232, 0.48) 100%
+    );
+    --aero-accent: #be123c;
+    --aero-accent-hover: #e11d48;
+    --aero-accent-deep: #9f1239;
+    --aero-backdrop-overlay: rgba(56, 14, 28, 0.36);
+  }
+
+  /* 6. Aero Sand Amber (Light Warm Daylight) */
+  html.theme-aero-amber {
+    --aero-glass-bg: rgba(253, 247, 236, 0.80);
+    --aero-glass-border: rgba(255, 255, 255, 0.72);
+    --aero-glass-outer: rgba(120, 53, 15, 0.30);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.70) 0%,
+      rgba(253, 236, 204, 0.44) 48%,
+      rgba(245, 216, 168, 0.34) 52%,
+      rgba(252, 236, 206, 0.50) 100%
+    );
+    --aero-accent: #b45309;
+    --aero-accent-hover: #d97706;
+    --aero-accent-deep: #92400e;
+    --aero-backdrop-overlay: rgba(48, 28, 8, 0.36);
+  }
+
+  /* 7. Aero Glacier Mint (Light Cool Aqua-Mint) */
+  html.theme-aero-mint {
+    --aero-glass-bg: rgba(236, 250, 248, 0.78);
+    --aero-glass-border: rgba(255, 255, 255, 0.72);
+    --aero-glass-outer: rgba(19, 78, 74, 0.32);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.68) 0%,
+      rgba(208, 246, 240, 0.40) 48%,
+      rgba(176, 236, 226, 0.32) 52%,
+      rgba(212, 246, 240, 0.46) 100%
+    );
+    --aero-accent: #0d9488;
+    --aero-accent-hover: #14b8a6;
+    --aero-accent-deep: #0f766e;
+    --aero-backdrop-overlay: rgba(10, 44, 40, 0.34);
+  }
+
+  /* 8. Aero Violet Mist (Light Calm Lavender) */
+  html.theme-aero-lavender {
+    --aero-glass-bg: rgba(245, 243, 253, 0.80);
+    --aero-glass-border: rgba(255, 255, 255, 0.74);
+    --aero-glass-outer: rgba(76, 29, 149, 0.30);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.68) 0%,
+      rgba(232, 224, 252, 0.44) 48%,
+      rgba(212, 200, 248, 0.34) 52%,
+      rgba(232, 226, 252, 0.48) 100%
+    );
+    --aero-accent: #6d28d9;
+    --aero-accent-hover: #7c3aed;
+    --aero-accent-deep: #5b21b6;
+    --aero-backdrop-overlay: rgba(28, 14, 58, 0.38);
+  }
+
+  /* 9. Aero Obsidian (Dark Smoked Glass) */
+  html.dark,
+  html.theme-aero-obsidian {
+    --aero-glass-bg: rgba(18, 26, 36, 0.82);
+    --aero-glass-border: rgba(148, 178, 206, 0.24);
+    --aero-glass-outer: rgba(0, 0, 0, 0.74);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(36, 52, 70, 0.58) 48%,
+      rgba(18, 28, 40, 0.74) 52%,
+      rgba(28, 42, 58, 0.64) 100%
+    );
+    --aero-accent: #0d9488;
+    --aero-accent-hover: #14b8a6;
+    --aero-accent-deep: #0f766e;
+    --aero-backdrop-overlay: rgba(6, 10, 16, 0.64);
+  }
+
+  /* 10. Aero Midnight Navy (Dark Ocean) */
+  html.theme-aero-midnight {
+    --aero-glass-bg: rgba(15, 23, 42, 0.84);
+    --aero-glass-border: rgba(125, 211, 252, 0.24);
+    --aero-glass-outer: rgba(2, 6, 23, 0.78);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(186, 230, 253, 0.14) 0%,
+      rgba(30, 58, 110, 0.54) 48%,
+      rgba(15, 23, 42, 0.78) 52%,
+      rgba(23, 37, 74, 0.66) 100%
+    );
+    --aero-accent: #0284c7;
+    --aero-accent-hover: #0ea5e9;
+    --aero-accent-deep: #0369a1;
+    --aero-backdrop-overlay: rgba(4, 10, 24, 0.68);
+  }
+
+  /* 11. Aero Pine Dark (Dark Emerald Forest) */
+  html.theme-aero-forest {
+    --aero-glass-bg: rgba(14, 28, 24, 0.84);
+    --aero-glass-border: rgba(110, 231, 183, 0.22);
+    --aero-glass-outer: rgba(2, 18, 12, 0.78);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(167, 243, 208, 0.14) 0%,
+      rgba(16, 66, 52, 0.56) 48%,
+      rgba(10, 32, 26, 0.76) 52%,
+      rgba(14, 48, 38, 0.66) 100%
+    );
+    --aero-accent: #059669;
+    --aero-accent-hover: #10b981;
+    --aero-accent-deep: #047857;
+    --aero-backdrop-overlay: rgba(4, 18, 14, 0.66);
+  }
+
+  /* 12. Aero Burgundy Slate (Dark High-Contrast Crimson) */
+  html.theme-aero-crimson {
+    --aero-glass-bg: rgba(30, 20, 26, 0.84);
+    --aero-glass-border: rgba(253, 164, 175, 0.24);
+    --aero-glass-outer: rgba(18, 6, 12, 0.80);
+    --aero-chrome-bg: linear-gradient(
+      180deg,
+      rgba(255, 228, 230, 0.13) 0%,
+      rgba(78, 28, 46, 0.54) 48%,
+      rgba(34, 16, 24, 0.78) 52%,
+      rgba(56, 22, 34, 0.66) 100%
+    );
+    --aero-accent: #e11d48;
+    --aero-accent-hover: #f43f5e;
+    --aero-accent-deep: #be123c;
+    --aero-backdrop-overlay: rgba(18, 6, 12, 0.68);
+  }
+
+  body {
+    font-family: var(--font-body);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  html.font-compact {
+    font-size: 14px;
+  }
+  html.font-normal {
+    font-size: 16px;
+  }
+  html.font-large {
+    font-size: 17.5px;
+  }
+  html.ui-no-anim *,
+  html.ui-no-anim *::before,
+  html.ui-no-anim *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  html.font-family-plus-jakarta { --font-display: 'Plus Jakarta Sans', system-ui, sans-serif; --font-body: 'DM Sans', system-ui, sans-serif; }
+  html.font-family-inter { --font-display: 'Inter', system-ui, sans-serif; --font-body: 'Inter', system-ui, sans-serif; }
+  html.font-family-ibm-plex-sans { --font-display: 'IBM Plex Sans', system-ui, sans-serif; --font-body: 'IBM Plex Sans', system-ui, sans-serif; }
+  html.font-family-roboto { --font-display: 'Roboto', system-ui, sans-serif; --font-body: 'Roboto', system-ui, sans-serif; }
+  html.font-family-poppins { --font-display: 'Poppins', system-ui, sans-serif; --font-body: 'Poppins', system-ui, sans-serif; }
+  html.font-family-outfit { --font-display: 'Outfit', system-ui, sans-serif; --font-body: 'Outfit', system-ui, sans-serif; }
+  html.font-family-manrope { --font-display: 'Manrope', system-ui, sans-serif; --font-body: 'Manrope', system-ui, sans-serif; }
+  html.font-family-rubik { --font-display: 'Rubik', system-ui, sans-serif; --font-body: 'Rubik', system-ui, sans-serif; }
+  html.font-family-nunito { --font-display: 'Nunito', system-ui, sans-serif; --font-body: 'Nunito', system-ui, sans-serif; }
+  html.font-family-figtree { --font-display: 'Figtree', system-ui, sans-serif; --font-body: 'Figtree', system-ui, sans-serif; }
+  html.font-family-lato { --font-display: 'Lato', system-ui, sans-serif; --font-body: 'Lato', system-ui, sans-serif; }
+  html.font-family-open-sans { --font-display: 'Open Sans', system-ui, sans-serif; --font-body: 'Open Sans', system-ui, sans-serif; }
+  html.font-family-arial { --font-display: Arial, 'Helvetica Neue', Helvetica, 'Liberation Sans', sans-serif; --font-body: Arial, 'Helvetica Neue', Helvetica, 'Liberation Sans', sans-serif; }
+  html.font-family-tahoma { --font-display: Tahoma, Verdana, 'Segoe UI', sans-serif; --font-body: Tahoma, Verdana, 'Segoe UI', sans-serif; }
+  html.font-family-verdana { --font-display: Verdana, Geneva, Tahoma, sans-serif; --font-body: Verdana, Geneva, Tahoma, sans-serif; }
+  html.font-family-segoe-ui { --font-display: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; --font-body: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  html.font-family-calibri { --font-display: Calibri, Carlito, 'Liberation Sans', Arial, sans-serif; --font-body: Calibri, Carlito, 'Liberation Sans', Arial, sans-serif; }
+  html.font-family-trebuchet { --font-display: 'Trebuchet MS', 'Lucida Sans Unicode', Arial, sans-serif; --font-body: 'Trebuchet MS', 'Lucida Sans Unicode', Arial, sans-serif; }
+  html.font-family-times-new-roman { --font-display: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif; --font-body: 'Times New Roman', Times, 'Liberation Serif', Georgia, serif; }
+  html.font-family-georgia { --font-display: Georgia, 'Times New Roman', Times, serif; --font-body: Georgia, 'Times New Roman', Times, serif; }
+  html.font-family-merriweather { --font-display: 'Merriweather', Georgia, serif; --font-body: 'Merriweather', Georgia, serif; }
+  html.font-family-lora { --font-display: 'Lora', Georgia, serif; --font-body: 'Lora', Georgia, serif; }
+}
+
+/* Compositor-only Vista UI Animations */
+@keyframes vistaWindowIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vistaTabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vistaPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vista-window-animate {
+  animation: vistaWindowIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vista-tab-enter {
+  animation: vistaTabEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.vista-popover-in {
+  animation: vistaPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Fresh Glass Icon Tile (Vista Specular Sheen) */
+.vista-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.45rem;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(226, 240, 248, 0.42) 52%,
+    rgba(205, 228, 240, 0.52) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 2px rgba(15, 23, 42, 0.08);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease;
+}
+
+.dark .vista-icon-badge {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(30, 41, 59, 0.75) 55%,
+    rgba(15, 23, 42, 0.88) 100%
+  );
+  border: 1px solid rgba(148, 178, 206, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.group:hover .vista-icon-badge {
+  transform: translateY(-1px) scale(1.04);
+  filter: brightness(1.06);
+}
+
+.vista-icon-badge-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.14) 55%,
+    rgba(0, 0, 0, 0.10) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Windows Vista Aero Glass Surface Primitives */
+.vista-window-frame {
+  background: var(--aero-glass-bg);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow:
+    0 24px 60px -12px rgba(4, 16, 28, 0.42),
+    0 0 0 1px var(--aero-glass-outer),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: background-color 220ms ease, border-color 220ms ease;
+}
+
+.dark .vista-window-frame {
+  box-shadow:
+    0 26px 64px -12px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(148, 178, 206, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.vista-titlebar {
+  background: var(--aero-chrome-bg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.dark .vista-titlebar {
+  border-bottom: 1px solid rgba(148, 178, 206, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.vista-aero-button {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(241, 247, 251, 0.76) 49%,
+    rgba(224, 236, 245, 0.78) 51%,
+    rgba(240, 248, 253, 0.90) 100%
+  );
+  border: 1px solid rgba(120, 148, 174, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease, border-color 140ms ease;
+}
+
+.vista-aero-button:hover:not(:disabled) {
+  border-color: var(--aero-accent);
+  filter: brightness(1.03);
+}
+
+.vista-aero-button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.dark .vista-aero-button {
+  background: linear-gradient(
+    180deg,
+    rgba(52, 68, 86, 0.85) 0%,
+    rgba(36, 48, 62, 0.88) 49%,
+    rgba(24, 34, 46, 0.92) 51%,
+    rgba(34, 46, 60, 0.88) 100%
+  );
+  border: 1px solid rgba(148, 178, 206, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.vista-primary-button {
+  background: linear-gradient(
+    180deg,
+    var(--aero-accent-hover) 0%,
+    var(--aero-accent) 50%,
+    var(--aero-accent-deep) 51%,
+    var(--aero-accent) 100%
+  );
+  border: 1px solid var(--aero-accent-deep);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 1px 3px rgba(15, 23, 42, 0.18);
+  color: #ffffff;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+}
+
+.vista-primary-button:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.vista-primary-button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-sheet,
+  .print-sheet * {
+    visibility: visible;
+  }
+  .print-sheet {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 16mm;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

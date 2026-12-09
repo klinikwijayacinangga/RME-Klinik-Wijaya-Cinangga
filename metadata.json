@@ -1,0 +1,8 @@
+{
+  "name": "Klinik Wijaya — Sistem Rekam Medis & SATUSEHAT",
+  "description": "Software desktop Klinik Wijaya bergaya Windows Vista Aero Glass dengan Rekam Medis 1-tab, Copy Resep, Integrasi SATUSEHAT Kemenkes, Akun Server/Klien Multi-PC, Backup Data, Analitik Real-Time, dan Daftar Online.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

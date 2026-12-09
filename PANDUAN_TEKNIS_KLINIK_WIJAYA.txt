@@ -1,0 +1,138 @@
+================================================================================
+PETUNJUK TEKNIS PENGGUNAAN APLIKASI & KONEKSI SERVER-KLIEN
+KLINIK WIJAYA — SISTEM REKAM MEDIS & KLINIK TERPADU
+================================================================================
+
+1. ARSITEKTUR SERVER & KLIEN
+----------------------------
+- Cukup 1 komputer/laptop bertindak sebagai PC SERVER utama (menyimpan database
+  tunggal dan menjalankan server aplikasi pada port 3000 / 0.0.0.0:3000).
+- Komputer lain (Loket, Ruang Dokter, Farmasi, Lab, Kasir) serta HP/Tablet
+  cukup bertindak sebagai KLIEN melalui browser (Chrome/Edge/Firefox/Safari)
+  tanpa perlu menginstal database tambahan.
+- Tipe Akun:
+  * Akun Server (server_admin): Mengelola pengaturan klinik, tarif, akun staf,
+    backup, jaringan, dan update aplikasi.
+  * Akun Klien (dokter, perawat, loket): Dipakai pada workstation klien atau HP
+    untuk pelayanan pasien sesuai hak akses masing-masing.
+- Seluruh perubahan antrean, SOAP, resep, stok obat, dan kasir disinkronkan
+  secara real-time antar perangkat melalui jalur SSE (/api/events).
+
+
+2. CARA MENGHUBUNGKAN SERVER & KLIEN VIA WI-FI ROUTER / KABEL LAN KLINIK
+-----------------------------------------------------------------------
+A. Persiapan di PC Server:
+   1. Pastikan aplikasi Klinik Wijaya sudah berjalan di PC Server.
+   2. Buka port TCP 3000 pada firewall PC Server:
+      - Linux Mint:
+        sudo ufw allow 3000/tcp
+        sudo ufw reload
+      - Windows 10/11 (Command Prompt sebagai Administrator):
+        netsh advfirewall firewall add rule name="Klinik Wijaya Server" dir=in action=allow protocol=TCP localport=3000
+   3. Pastikan profil jaringan Wi-Fi/LAN di Windows disetel sebagai "Private
+      Network" (Jaringan Privat), bukan Public.
+   4. Pada Router Wi-Fi Klinik:
+      - Pastikan PC Server dan semua perangkat Klien terhubung ke router/SSID
+        utama yang sama (bukan Guest Wi-Fi).
+      - Matikan fitur "AP Isolation" / "Client Isolation" agar antar perangkat
+        bisa saling berkomunikasi.
+      - Disarankan mengatur DHCP Reservation / Static IP pada router agar IP PC
+        Server (misalnya 192.168.1.10) tidak berubah saat restart atau mati lampu.
+
+B. Menghubungkan PC / Laptop Klien:
+   1. Buka menu "HP & Jaringan" di pojok kanan atas layar PC Server (atau masuk
+      ke Pengaturan -> Multi-PC, HP & Foto Akun -> Wi-Fi Router LAN).
+   2. Catat alamat URL LAN server, misalnya: http://192.168.1.10:3000
+   3. Pada browser PC/Laptop Klien, ketik alamat tersebut lalu login dengan akun
+      Klien (dokter / perawat / loket).
+   4. Buat shortcut di desktop browser (Chrome/Edge -> menu titik tiga ->
+      Simpan dan bagikan -> Buat pintasan) agar langsung terbuka seperti aplikasi.
+
+C. Menghubungkan HP / Tablet (Wi-Fi Klinik):
+   1. Pastikan HP terhubung ke Wi-Fi klinik yang sama dengan PC Server.
+   2. Klik tombol "HP & Jaringan" di pojok kanan atas layar PC Server.
+   3. Scan QR Code "Jaringan Wi-Fi Router Klinik (LAN)" memakai kamera HP.
+
+
+3. CARA MENGHUBUNGKAN SERVER & KLIEN VIA DATA SELULER (4G/5G / LUAR KLINIK)
+--------------------------------------------------------------------------
+Opsi 1 — Cloudflare Tunnel (Disarankan, Gratis & HTTPS Otomatis):
+   1. Pasang "cloudflared" di PC Server (Windows atau Linux Mint).
+   2. Jalankan perintah:
+      cloudflared tunnel --url http://localhost:3000
+   3. Salin URL HTTPS yang muncul (misal: https://xxxx.trycloudflare.com, atau
+      gunakan Named Tunnel dengan domain tetap milik klinik).
+   4. Masuk di aplikasi ke: Pengaturan -> Identitas Faskes / Jaringan -> isi
+      "Alamat Server Internet / Data Seluler", lalu Simpan.
+   5. Klik tombol "HP & Jaringan", lalu scan QR Code "Akses Data Seluler /
+      Internet" dari HP berkuota 4G/5G.
+
+Opsi 2 — Tailscale VPN Privat (Akses Khusus Staf Klinik):
+   1. Instal Tailscale di PC Server dan di HP/Laptop dokter yang akan akses
+      dari luar klinik, lalu login dengan akun Tailscale yang sama.
+   2. Cek IP Tailscale PC Server (contoh: 100.x.x.x).
+   3. Aktifkan Tailscale di HP (data seluler 4G/5G), lalu buka:
+      http://100.x.x.x:3000
+
+Opsi 3 — Hotspot HP Langsung (Darurat saat Wi-Fi Router Mati):
+   1. Nyalakan Hotspot dari HP, hubungkan PC Server dan laptop klien ke Wi-Fi
+      Hotspot tersebut.
+   2. Buka "HP & Jaringan" pada PC Server untuk melihat IP baru lalu scan QR.
+
+Portal Pendaftaran Online Pasien:
+   - Alamat Portal Pasien Mandiri: <Alamat Server>/?portal=online
+   - Dapat dibagikan lewat WhatsApp atau dipasang dalam bentuk QR Code di meja
+     pendaftaran ruang tunggu.
+
+
+4. RINGKASAN PENGGUNAAN MODUL HARIAN
+------------------------------------
+- Antrean & Online: Daftarkan pasien baru/lama, kelola pendaftar online/WA,
+  dan panggil pasien dengan suara antrean.
+- Pemeriksaan & SOAP: Tampilan berdampingan (kiri: riwayat 5+ kunjungan
+  terakhir + tombol Copy Resep; kanan: TTV, SOAP, ICD-10, dan resep obat).
+- Rawat Inap: Pantau grafik tren TTV (TD, Nadi, Suhu, SpO2) dan checklist jadwal
+  pemberian obat berulang pasien.
+- Farmasi & Stok Obat: Validasi resep dokter sekaligus layani pembelian obat &
+  BMHP langsung (tanpa periksa dokter) pada tab Penjualan Obat & BMHP Bebas.
+- Laboratorium, Surat Medis & Skrining: Catat hasil lab, cetak surat keterangan
+  sakit/sehat/rujukan, dan skrining PTM/klinis.
+- Billing & Akuntansi: Tagihan poli, resep, lab, dan ranap terakumulasi otomatis
+  beserta buku kas & perhitungan pajak.
+- Karyawan & Jasa: Kelola daftar staf, foto profil, serta penggabungan foto staf
+  jaga untuk status WhatsApp promosi klinik.
+- Pengaturan: Ganti tema & 14 pilihan font, on/off fitur klinik, atur tarif,
+  kelola akun server/klien, backup data, serta cek update aplikasi.
+
+
+5. IMPORT EXCEL (.XLSX/.CSV) & EXPORT REKAM MEDIS (.XLS)
+--------------------------------------------------------
+- Import Pasien: Pasien & RM -> Import Excel Pasien (unduh template .xlsx lalu
+  unggah file .xlsx atau .csv).
+- Import Obat, BMHP & Harga: Farmasi & Stok Obat -> Import Excel Obat & Harga.
+- Import Master Tarif Lab / Tindakan / Kamar: Pengaturan -> Master Tarif & Modul
+  -> Import Excel Tarif.
+- Export Rekam Medis & Kasus Trauma ke .xls:
+  * Buka Pasien & RM -> Daftar Rekam Medis.
+  * Gunakan filter poli, tanggal, status SATUSEHAT, atau centang "Hanya Kasus
+    Trauma / Cedera" (mendeteksi kode ICD-10 S/T serta kata kunci trauma).
+  * Klik "Export Excel (.xls)" untuk mengekspor daftar yang sedang tampil, atau
+    "Export Trauma (.xls)" untuk mengekspor seluruh kasus trauma/cedera.
+  * Tombol Export RM (.xls) & Export Trauma (.xls) juga tersedia di menu
+    SATUSEHAT & Backup.
+
+
+6. BACKUP DATA, LOKASI DATABASE & UPDATE APLIKASI
+-------------------------------------------------
+Lokasi Database PC Server:
+- Instalasi Web / Skrip Linux Mint : ./data/clinic-db.json & ./data/backups/
+- Desktop Linux Mint (.deb/.AppImage): ~/.config/Klinik Wijaya/data/
+- Desktop Windows (.exe)           : %APPDATA%\Klinik Wijaya\data\
+
+Tips Keamanan & Update:
+1. Selalu buat snapshot backup dari menu Pengaturan -> Update & Backup Data
+   (atau SATUSEHAT & Backup) sebelum melakukan update atau perubahan besar.
+2. Pada aplikasi, klik "Cek Pembaharuan" di Pengaturan -> Update & Backup Data;
+   sistem otomatis membuat backup pengaman sebelum menerapkan update.
+3. Simpan salinan file backup .json secara berkala ke flashdisk atau Google Drive.
+================================================================================
