@@ -2916,9 +2916,63 @@ async function startServer() {
     const npmBin = resolveNpmBin();
     let appliedCommitSha = '';
 
+    const formatExecError = (err: unknown): string => {
+      if (!err || typeof err !== 'object') return String(err || 'Kesalahan tidak diketahui');
+      const e = err as { message?: string; stderr?: string | Buffer; stdout?: string | Buffer };
+      const stderrText =
+        typeof e.stderr === 'string'
+          ? e.stderr
+          : Buffer.isBuffer(e.stderr)
+          ? e.stderr.toString('utf8')
+          : '';
+      const stdoutText =
+        typeof e.stdout === 'string'
+          ? e.stdout
+          : Buffer.isBuffer(e.stdout)
+          ? e.stdout.toString('utf8')
+          : '';
+      const detail = (stderrText || stdoutText)
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .slice(-4)
+        .join(' | ');
+      return detail || e.message || 'Perintah pembaruan gagal dijalankan.';
+    };
+
+    const sha256File = (filePath: string): string => {
+      try {
+        return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+      } catch {
+        return '';
+      }
+    };
+
+    const pkgJsonPath = path.join(appRoot, 'package.json');
+    const prevPkgHash = sha256File(pkgJsonPath);
+    let currentStep = 'persiapan';
+
     try {
       if (installMode === 'source_git') {
-        const remoteTarget = gh ? `https://github.com/${gh.owner}/${gh.repo}.git` : 'origin';
+        currentStep = 'mengambil kode dari GitHub (git fetch)';
+        let remoteTarget = gh ? `https://github.com/${gh.owner}/${gh.repo}.git` : 'origin';
+        if (gh) {
+          try {
+            const { stdout: originOut } = await execFileAsync('git', ['remote', 'get-url', 'origin'], {
+              cwd: appRoot,
+              env: spawnEnv,
+              timeout: 3000,
+            });
+            const originNorm = originOut.trim().toLowerCase();
+            if (originNorm.includes(`${gh.owner.toLowerCase()}/${gh.repo.toLowerCase()}`)) {
+              // Keep 'origin' so SSH keys / Git Credential Manager / PAT on the PC continue to work
+              remoteTarget = 'origin';
+            }
+          } catch {
+            // no origin remote; keep public HTTPS target
+          }
+        }
+
         await execFileAsync('git', ['fetch', '--force', remoteTarget, 'HEAD'], {
           cwd: appRoot,
           env: spawnEnv,
@@ -2931,44 +2985,52 @@ async function startServer() {
         });
         appliedCommitSha = fetchShaOut.trim();
 
-        // Discard local changes on generated lock/build files so merge never aborts on them
-        const safeCleanTargets = ['dist-server', 'dist', 'package-lock.json', 'bun.lock'];
-        for (const rel of safeCleanTargets) {
-          if (fs.existsSync(path.join(appRoot, rel))) {
-            try {
-              await execFileAsync('git', ['checkout', '--', rel], {
-                cwd: appRoot,
-                env: spawnEnv,
-                timeout: 5000,
-              });
-            } catch {
-              // ignore untracked paths
+        // Protect live clinic DATA_DIR before any git merge/reset (handles older repos where data/ was tracked)
+        const tmpDataSafeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kw-data-safe-'));
+        try {
+          if (fs.existsSync(DATA_DIR)) {
+            fs.cpSync(DATA_DIR, tmpDataSafeDir, { recursive: true, force: true });
+          }
+
+          currentStep = 'menerapkan perubahan kode (git merge)';
+          const safeCleanTargets = ['dist-server', 'dist', 'package-lock.json', 'bun.lock'];
+          for (const rel of safeCleanTargets) {
+            if (fs.existsSync(path.join(appRoot, rel))) {
+              try {
+                await execFileAsync('git', ['checkout', '--', rel], {
+                  cwd: appRoot,
+                  env: spawnEnv,
+                  timeout: 5000,
+                });
+              } catch {
+                // ignore untracked paths
+              }
             }
           }
-        }
 
-        try {
-          await execFileAsync('git', ['merge', '--ff-only', 'FETCH_HEAD'], {
-            cwd: appRoot,
-            env: spawnEnv,
-            timeout: 25000,
-          });
-        } catch (mergeErr) {
-          // Fallback when repo was initialized from ZIP with unrelated history (only if data/ is NOT tracked in FETCH_HEAD)
-          const { stdout: trackedDataCheck } = await execFileAsync(
-            'git',
-            ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', '--', 'data'],
-            { cwd: appRoot, env: spawnEnv, timeout: 5000 }
-          ).catch(() => ({ stdout: 'data/' }));
-
-          if (trackedDataCheck.trim()) {
-            throw mergeErr;
+          try {
+            await execFileAsync('git', ['merge', '--ff-only', 'FETCH_HEAD'], {
+              cwd: appRoot,
+              env: spawnEnv,
+              timeout: 25000,
+            });
+          } catch {
+            // Safe fallback when tracked data/, build files, or diverged ZIP-init history block fast-forward
+            currentStep = 'menyelaraskan kode ke versi GitHub (git reset)';
+            await execFileAsync('git', ['reset', '--hard', 'FETCH_HEAD'], {
+              cwd: appRoot,
+              env: spawnEnv,
+              timeout: 25000,
+            });
+          } finally {
+            // Always restore live clinic data & snapshots so database records are 100% intact
+            if (fs.existsSync(tmpDataSafeDir)) {
+              fs.mkdirSync(DATA_DIR, { recursive: true });
+              fs.cpSync(tmpDataSafeDir, DATA_DIR, { recursive: true, force: true });
+            }
           }
-          await execFileAsync('git', ['reset', '--hard', 'FETCH_HEAD'], {
-            cwd: appRoot,
-            env: spawnEnv,
-            timeout: 25000,
-          });
+        } finally {
+          fs.rmSync(tmpDataSafeDir, { recursive: true, force: true });
         }
       } else {
         // source_folder (installed via ZIP without .git): download latest tarball from GitHub and overlay source files
@@ -2985,6 +3047,7 @@ async function startServer() {
           return;
         }
 
+        currentStep = 'mengunduh arsip kode dari GitHub';
         const commitMetaResp = await fetch(
           `https://api.github.com/repos/${gh.owner}/${gh.repo}/commits/HEAD`,
           {
@@ -3002,24 +3065,39 @@ async function startServer() {
           }
         }
 
-        const tarballUrl = `https://codeload.github.com/${gh.owner}/${gh.repo}/tar.gz/HEAD`;
-        const tarResp = await fetch(tarballUrl, {
-          headers: { 'User-Agent': 'Klinik-Wijaya-Updater' },
-          signal: AbortSignal.timeout(45000),
+        let tarResp = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/tarball`, {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'Klinik-Wijaya-Updater',
+          },
+          signal: AbortSignal.timeout(60000),
         });
         if (!tarResp.ok) {
-          throw new Error(`Gagal mengunduh arsip kode dari GitHub (HTTP ${tarResp.status}). Pastikan repo bersifat publik.`);
+          tarResp = await fetch(`https://codeload.github.com/${gh.owner}/${gh.repo}/tar.gz/HEAD`, {
+            headers: { 'User-Agent': 'Klinik-Wijaya-Updater' },
+            signal: AbortSignal.timeout(60000),
+          });
         }
+        if (!tarResp.ok) {
+          if (tarResp.status === 404 || tarResp.status === 401 || tarResp.status === 403) {
+            throw new Error(
+              `Repositori GitHub mengembalikan HTTP ${tarResp.status}. Pastikan repositori bersifat Public (atau gunakan instalasi git clone untuk repo Private).`
+            );
+          }
+          throw new Error(`Gagal mengunduh arsip kode dari GitHub (HTTP ${tarResp.status}).`);
+        }
+
         const tarBuf = Buffer.from(await tarResp.arrayBuffer());
         const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'kw-update-'));
         const tarFile = path.join(tmpBase, 'repo.tar.gz');
         const extractDir = path.join(tmpBase, 'src');
         fs.mkdirSync(extractDir, { recursive: true });
         try {
+          currentStep = 'mengekstrak pembaruan kode';
           fs.writeFileSync(tarFile, tarBuf);
           await execFileAsync('tar', ['-xzf', tarFile, '-C', extractDir, '--strip-components=1'], {
             env: spawnEnv,
-            timeout: 30000,
+            timeout: 45000,
           });
           copyDirOverlay(extractDir, appRoot, true);
         } finally {
@@ -3027,25 +3105,49 @@ async function startServer() {
         }
       }
 
-      // Install any newly added npm dependencies cleanly before rebuilding
-      try {
-        await execFileAsync(npmBin, ['install', '--no-audit', '--no-fund'], {
-          cwd: appRoot,
-          env: spawnEnv,
-          timeout: 120000,
-        });
-      } catch {
-        await execFileAsync(npmBin, ['install', '--legacy-peer-deps', '--no-audit', '--no-fund'], {
-          cwd: appRoot,
-          env: spawnEnv,
-          timeout: 120000,
-        });
+      // Only run npm install when package.json changed or build tools are missing.
+      // CRITICAL: Force NODE_ENV=development + --include=dev so npm NEVER prunes vite/esbuild when server runs in NODE_ENV=production!
+      const nextPkgHash = sha256File(pkgJsonPath);
+      const binExt = process.platform === 'win32' ? '.cmd' : '';
+      const hasViteBin = fs.existsSync(path.join(appRoot, 'node_modules', '.bin', `vite${binExt}`));
+      const hasEsbuildBin = fs.existsSync(
+        path.join(appRoot, 'node_modules', '.bin', `esbuild${binExt}`)
+      );
+
+      if (!hasViteBin || !hasEsbuildBin || prevPkgHash !== nextPkgHash) {
+        currentStep = 'memasang dependensi (npm install)';
+        const npmInstallEnv: NodeJS.ProcessEnv = {
+          ...spawnEnv,
+          NODE_ENV: 'development',
+        };
+        try {
+          await execFileAsync(
+            npmBin,
+            ['install', '--include=dev', '--no-audit', '--no-fund'],
+            {
+              cwd: appRoot,
+              env: npmInstallEnv,
+              timeout: 180000,
+            }
+          );
+        } catch {
+          await execFileAsync(
+            npmBin,
+            ['install', '--include=dev', '--legacy-peer-deps', '--no-audit', '--no-fund'],
+            {
+              cwd: appRoot,
+              env: npmInstallEnv,
+              timeout: 180000,
+            }
+          );
+        }
       }
 
+      currentStep = 'membangun ulang aplikasi (npm run build)';
       await execFileAsync(npmBin, ['run', 'build'], {
         cwd: appRoot,
         env: spawnEnv,
-        timeout: 120000,
+        timeout: 180000,
       });
 
       const newVersion = readInstalledAppVersion();
@@ -3081,7 +3183,7 @@ async function startServer() {
         installMode,
         version: readInstalledAppVersion(),
         safetySnapshot,
-        message: `Backup pengaman ${safetySnapshot.filename} sudah dibuat, namun pembaruan otomatis gagal (${err instanceof Error ? err.message : 'kesalahan jaringan/git'}). Pastikan PC Server terhubung internet dan folder aplikasi dapat ditulis.`,
+        message: `Backup pengaman ${safetySnapshot.filename} sudah dibuat, namun pembaruan gagal pada tahap "${currentStep}": ${formatExecError(err)}. Jika server Anda masih menjalankan versi lama sebelum perbaikan ini, jalankan ./UPDATE_KLINIK_MINT.sh sekali di terminal.`,
       });
     }
   });

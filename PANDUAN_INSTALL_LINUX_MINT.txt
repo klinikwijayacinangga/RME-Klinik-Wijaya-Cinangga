@@ -33,3 +33,10 @@ TIPS MULTI-PC & KONEKSI HP VIA WIFI DI LINUX MINT
 -----------------------------------------------------------------
 Jika Firewall (UFW) di Linux Mint aktif, buka port 3000 agar komputer dokter/loket dan HP lain bisa terhubung:
   sudo ufw allow 3000/tcp
+
+-----------------------------------------------------------------
+UPDATE VERSI TERBARU DARI GITHUB (TANPA HAPUS DATA PASIEN)
+-----------------------------------------------------------------
+Anda bisa update 1-klik lewat menu Pengaturan -> Update & Backup Data -> Update Aplikasi Sekarang.
+Atau jika ingin memperbarui lewat Terminal Linux Mint dengan aman:
+  chmod +x *.sh && ./UPDATE_KLINIK_MINT.sh
