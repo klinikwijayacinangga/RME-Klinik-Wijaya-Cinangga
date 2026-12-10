@@ -30,17 +30,28 @@ if [ -d "${APP_DIR}/.git" ]; then
   fi
 else
   REPO_INPUT="${1:-}"
+  if [ -z "${REPO_INPUT}" ] && [ -f "${APP_DIR}/data/klinik-wijaya-db.json" ] && command -v node >/dev/null 2>&1; then
+    REPO_INPUT="$(node -e "try{const d=JSON.parse(require('fs').readFileSync('${APP_DIR}/data/klinik-wijaya-db.json','utf8'));process.stdout.write(d?.settings?.updateRepoUrl||'')}catch{}" 2>/dev/null || true)"
+  fi
   if [ -z "${REPO_INPUT}" ]; then
     read -r -p "Masukkan repositori GitHub (contoh: akun/klinik-wijaya): " REPO_INPUT
+  else
+    echo "[INFO] Menggunakan repositori GitHub tersimpan: ${REPO_INPUT}"
   fi
   REPO_CLEAN="${REPO_INPUT#https://github.com/}"
   REPO_CLEAN="${REPO_CLEAN%.git}"
   REPO_CLEAN="${REPO_CLEAN%/}"
   TMP_SRC="$(mktemp -d)"
-  curl -fsSL "https://api.github.com/repos/${REPO_CLEAN}/tarball" -o "${TMP_SRC}/repo.tar.gz"
+  TAR_URL="https://api.github.com/repos/${REPO_CLEAN}/tarball"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "${TAR_URL}" -o "${TMP_SRC}/repo.tar.gz"
+  else
+    node -e "fetch('${TAR_URL}',{headers:{'User-Agent':'Klinik-Wijaya-Updater'}}).then(async r=>{if(!r.ok)throw new Error('HTTP '+r.status);require('fs').writeFileSync('${TMP_SRC}/repo.tar.gz',Buffer.from(await r.arrayBuffer()))})"
+  fi
   mkdir -p "${TMP_SRC}/extracted"
   tar -xzf "${TMP_SRC}/repo.tar.gz" -C "${TMP_SRC}/extracted" --strip-components=1
-  rsync -a --exclude=data --exclude=node_modules --exclude=.env* --exclude=.git "${TMP_SRC}/extracted/" "${APP_DIR}/"
+  rm -rf "${TMP_SRC}/extracted/data" "${TMP_SRC}/extracted/node_modules" "${TMP_SRC}/extracted/.git" "${TMP_SRC}/extracted/.env"*
+  cp -af "${TMP_SRC}/extracted/." "${APP_DIR}/"
   rm -rf "${TMP_SRC}"
 fi
 
