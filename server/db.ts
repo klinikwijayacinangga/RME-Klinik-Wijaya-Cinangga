@@ -103,7 +103,7 @@ export interface ClinicDatabase {
   clinicDocuments: ClinicDocument[];
 }
 
-const DATA_DIR = process.env.KLINIK_DATA_DIR
+export const DATA_DIR = process.env.KLINIK_DATA_DIR
   ? path.resolve(process.env.KLINIK_DATA_DIR)
   : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'klinik-wijaya-db.json');

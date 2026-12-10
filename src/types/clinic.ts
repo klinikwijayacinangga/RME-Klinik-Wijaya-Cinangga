@@ -738,4 +738,8 @@ export interface AppUpdateInfo {
   assets?: AppUpdateAsset[];
   canApplyServerUpdate: boolean;
   updateHint: string;
+  installMode?: 'source_git' | 'source_folder' | 'packaged_readonly';
+  localCommitSha?: string;
+  remoteCommitSha?: string;
+  remoteCommitMessage?: string;
 }

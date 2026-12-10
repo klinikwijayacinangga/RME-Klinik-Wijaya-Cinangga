@@ -221,6 +221,7 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [restartingAfterUpdate, setRestartingAfterUpdate] = useState(false);
   const [confirmApplyUpdateOpen, setConfirmApplyUpdateOpen] = useState(false);
   const [updateRepoUrl, setUpdateRepoUrl] = useState(settings.updateRepoUrl || '');
   const [autoBackupEnabled, setAutoBackupEnabled] = useState(settings.autoBackupEnabled ?? true);
@@ -918,13 +919,57 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
       const res = await apiFetch<{
         ok: boolean;
         applied: boolean;
+        restarting?: boolean;
+        installMode?: 'source_git' | 'source_folder' | 'packaged_readonly';
         version: string;
+        commitSha?: string;
         safetySnapshot: BackupSnapshot;
         message: string;
-      }>('/api/app/update/apply', { method: 'POST' });
+      }>('/api/app/update/apply', {
+        method: 'POST',
+        body: JSON.stringify({
+          repoUrl: updateRepoUrl.trim() || undefined,
+        }),
+      });
       onBackupCreated(res.safetySnapshot);
+
+      if (!res.applied) {
+        setNotice({ type: 'err', text: res.message });
+        void handleCheckUpdate(true);
+        return;
+      }
+
       setNotice({ type: 'ok', text: res.message });
-      void handleCheckUpdate(true);
+      if (res.restarting) {
+        setRestartingAfterUpdate(true);
+        // Wait briefly for server close/restart, then poll until new server responds and hard-reload UI
+        setTimeout(() => {
+          let attempts = 0;
+          const timer = window.setInterval(async () => {
+            attempts += 1;
+            try {
+              const ping = await fetch('/api/auth/status', { cache: 'no-store' });
+              if (ping.ok) {
+                window.clearInterval(timer);
+                window.location.reload();
+                return;
+              }
+            } catch {
+              // server still restarting
+            }
+            if (attempts >= 45) {
+              window.clearInterval(timer);
+              setRestartingAfterUpdate(false);
+              setNotice({
+                type: 'err',
+                text: 'Build pembaruan selesai, namun server belum merespons restart otomatis. Silakan muat ulang browser (F5) atau jalankan ./MULAI_KLINIK_WIJAYA_LINUX.sh.',
+              });
+            }
+          }, 1000);
+        }, 1600);
+      } else {
+        void handleCheckUpdate(true);
+      }
     } catch (err) {
       setNotice({
         type: 'err',
@@ -2836,12 +2881,19 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-1">
-                <div className="text-slate-500 dark:text-slate-400">Versi Terpasang</div>
+                <div className="text-slate-500 dark:text-slate-400">Versi &amp; Mode Instalasi</div>
                 <div className="font-mono text-base font-bold text-slate-900 dark:text-white tabular-nums">
                   v{updateInfo?.currentVersion || '1.0.0'}
+                  {updateInfo?.localCommitSha ? ` (${updateInfo.localCommitSha})` : ''}
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {updateInfo?.releaseChannel || 'Stabil (Desktop & LAN)'}
+                  {updateInfo?.installMode === 'source_git'
+                    ? 'Mode Folder Git (Auto-Update & Restart Aktif)'
+                    : updateInfo?.installMode === 'source_folder'
+                    ? 'Mode Folder Sumber ZIP (Auto-Update GitHub Aktif)'
+                    : updateInfo?.installMode === 'packaged_readonly'
+                    ? 'Mode Paket Installer (.deb/.AppImage/.exe — Read-Only)'
+                    : updateInfo?.releaseChannel || 'Stabil (Desktop & LAN)'}
                 </div>
               </div>
 
@@ -2885,11 +2937,24 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
                 </div>
                 {updateInfo?.publishedAt && (
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Rilis diterbitkan: {new Date(updateInfo.publishedAt).toLocaleString('id-ID')}
+                    Pembaruan GitHub: {new Date(updateInfo.publishedAt).toLocaleString('id-ID')}
+                    {updateInfo.remoteCommitSha ? ` · Commit ${updateInfo.remoteCommitSha}` : ''}
                   </div>
                 )}
               </div>
             </div>
+
+            {restartingAfterUpdate && (
+              <div className="p-3.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-xs text-sky-900 dark:text-sky-200 flex items-center gap-2.5">
+                <RefreshCw className="w-4 h-4 animate-spin text-sky-700 dark:text-sky-400 shrink-0" />
+                <div>
+                  <div className="font-semibold">Server Sedang Restart Otomatis...</div>
+                  <div className="text-[11px] opacity-90">
+                    Versi terbaru sudah selesai dikompilasi. Halaman akan dimuat ulang otomatis begitu server aktif kembali agar fitur baru langsung berjalan.
+                  </div>
+                </div>
+              </div>
+            )}
 
             {updateInfo && (updateInfo.releasePageUrl || (updateInfo.assets && updateInfo.assets.length > 0)) && (
               <div className="p-3.5 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -3140,7 +3205,7 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
             </div>
             <div className="p-5 bg-white dark:bg-slate-900 space-y-4 text-xs text-slate-700 dark:text-slate-300">
               <p>
-                Sistem akan membuat <strong>snapshot backup pengaman otomatis</strong> sebelum memeriksa dan menerapkan pembaruan aplikasi. Data pasien dan rekam medis tetap aman tersimpan.
+                Sistem akan membuat <strong>snapshot backup pengaman otomatis</strong>, mengunduh pembaruan terbaru dari GitHub, mengompilasi ulang frontend &amp; backend, lalu <strong>me-restart server aplikasi secara otomatis</strong> (~10–20 detik). Data pasien dan rekam medis tetap aman tersimpan.
               </p>
               <div className="flex justify-end gap-2">
                 <button

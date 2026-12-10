@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
@@ -15,6 +15,7 @@ const execFileAsync = promisify(execFile);
 import {
   BACKUPS_DIR,
   CLINIC_DOCS_DIR,
+  DATA_DIR,
   computeAnalytics,
   createAccountRecord,
   createBackupSnapshot,
@@ -210,8 +211,221 @@ function requireMedicalRecordEditor(
   next();
 }
 
+let activeHttpServerRef: http.Server | null = null;
+
 function getAppRootDir(): string {
   return process.env.KLINIK_APP_ROOT || process.cwd();
+}
+
+function getNodeSpawnEnv(): NodeJS.ProcessEnv {
+  const execDir = path.dirname(process.execPath);
+  const curPath = process.env.PATH || '';
+  return {
+    ...process.env,
+    PATH: curPath.includes(execDir) ? curPath : `${execDir}${path.delimiter}${curPath}`,
+  };
+}
+
+function resolveNpmBin(): string {
+  const candidate = path.join(
+    path.dirname(process.execPath),
+    process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  );
+  if (fs.existsSync(candidate)) {
+    return candidate;
+  }
+  return process.platform === 'win32' ? 'npm.cmd' : 'npm';
+}
+
+interface LocalUpdateMeta {
+  commitSha?: string;
+  updatedAt?: string;
+  repoUrl?: string;
+}
+
+function getUpdateMetaPath(): string {
+  return path.join(DATA_DIR, 'update-meta.json');
+}
+
+function readLocalUpdateMeta(): LocalUpdateMeta {
+  try {
+    const raw = fs.readFileSync(getUpdateMetaPath(), 'utf8');
+    const parsed = JSON.parse(raw) as LocalUpdateMeta;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalUpdateMeta(meta: LocalUpdateMeta): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(getUpdateMetaPath(), JSON.stringify(meta, null, 2), 'utf8');
+  } catch {
+    // non-fatal metadata write failure
+  }
+}
+
+function detectInstallMode(appRoot: string): 'source_git' | 'source_folder' | 'packaged_readonly' {
+  const isAsar =
+    appRoot.includes('.asar') ||
+    Boolean((process.versions as Record<string, string | undefined>).electron && !fs.existsSync(path.join(appRoot, 'src')));
+  if (isAsar || !fs.existsSync(path.join(appRoot, 'package.json')) || !fs.existsSync(path.join(appRoot, 'src'))) {
+    return 'packaged_readonly';
+  }
+  try {
+    fs.accessSync(appRoot, fs.constants.W_OK);
+  } catch {
+    return 'packaged_readonly';
+  }
+  if (fs.existsSync(path.join(appRoot, '.git'))) {
+    return 'source_git';
+  }
+  return 'source_folder';
+}
+
+async function getLocalCommitSha(
+  appRoot: string,
+  installMode: 'source_git' | 'source_folder' | 'packaged_readonly'
+): Promise<string> {
+  if (installMode === 'source_git') {
+    try {
+      const { stdout } = await execFileAsync('git', ['rev-parse', 'HEAD'], {
+        cwd: appRoot,
+        env: getNodeSpawnEnv(),
+        timeout: 3000,
+      });
+      const sha = stdout.trim();
+      if (/^[0-9a-f]{7,40}$/i.test(sha)) {
+        return sha;
+      }
+    } catch {
+      // fall through to stored meta
+    }
+  }
+  return readLocalUpdateMeta().commitSha || '';
+}
+
+function getLocalBuildMtimeMs(appRoot: string): number {
+  const candidates = [
+    path.join(appRoot, 'dist-server', 'server.mjs'),
+    path.join(appRoot, 'dist', 'index.html'),
+    path.join(appRoot, 'package.json'),
+  ];
+  for (const p of candidates) {
+    try {
+      const st = fs.statSync(p);
+      if (st.mtimeMs > 0) return st.mtimeMs;
+    } catch {
+      // continue
+    }
+  }
+  return 0;
+}
+
+const SKIP_UPDATE_OVERLAY_ENTRIES = new Set([
+  'data',
+  'backups',
+  'node_modules',
+  '.git',
+  'release',
+  'dist',
+  'dist-server',
+  '.env',
+  '.env.local',
+  '.env.production',
+]);
+
+function copyDirOverlay(srcDir: string, destDir: string, isRoot = true): void {
+  const entries = fs.readdirSync(srcDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (isRoot && SKIP_UPDATE_OVERLAY_ENTRIES.has(entry.name)) {
+      continue;
+    }
+    if (entry.name.startsWith('.env')) {
+      continue;
+    }
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+    const resolvedDest = path.resolve(destPath);
+    const resolvedBase = path.resolve(destDir);
+    if (!resolvedDest.startsWith(resolvedBase + path.sep) && resolvedDest !== resolvedBase) {
+      continue;
+    }
+    if (entry.isDirectory()) {
+      fs.mkdirSync(destPath, { recursive: true });
+      copyDirOverlay(srcPath, destPath, false);
+    } else if (entry.isFile()) {
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      fs.copyFileSync(srcPath, destPath);
+    }
+  }
+}
+
+function scheduleSelfRestart(appRoot: string): void {
+  setTimeout(async () => {
+    for (const client of sseClients.values()) {
+      try {
+        client.res.end();
+      } catch {
+        // ignore
+      }
+    }
+    sseClients.clear();
+
+    const closePromise = new Promise<void>((resolve) => {
+      if (!activeHttpServerRef) {
+        resolve();
+        return;
+      }
+      const fallbackTimer = setTimeout(resolve, 1500);
+      activeHttpServerRef.close(() => {
+        clearTimeout(fallbackTimer);
+        resolve();
+      });
+    });
+
+    await closePromise;
+
+    // 1. If managed by Linux Mint systemd user service, restart cleanly via systemctl
+    if (process.platform === 'linux') {
+      try {
+        await execFileAsync(
+          'systemctl',
+          ['--user', 'is-active', '--quiet', 'klinik-wijaya.service'],
+          { env: getNodeSpawnEnv(), timeout: 2500 }
+        );
+        const child = spawn('systemctl', ['--user', 'restart', 'klinik-wijaya.service'], {
+          cwd: appRoot,
+          detached: true,
+          stdio: 'ignore',
+          env: getNodeSpawnEnv(),
+        });
+        child.unref();
+        setTimeout(() => process.exit(0), 300);
+        return;
+      } catch {
+        // Not running via systemd user service; fall through to detached respawn
+      }
+    }
+
+    // 2. Detached process respawn (e.g. MULAI_KLINIK_WIJAYA_LINUX.sh / npm start)
+    try {
+      const args = [...process.execArgv, ...process.argv.slice(1)];
+      const child = spawn(process.execPath, args, {
+        cwd: appRoot,
+        detached: true,
+        stdio: 'ignore',
+        env: getNodeSpawnEnv(),
+      });
+      child.unref();
+    } catch (err) {
+      console.error('Gagal melakukan respawn server otomatis:', err);
+    }
+    process.exit(0);
+  }, 600);
 }
 
 function readInstalledAppVersion(): string {
@@ -2316,6 +2530,9 @@ async function startServer() {
     const checkedAt = new Date().toISOString();
     const queryUrl = typeof req.query.url === 'string' ? normalizeUpdateRepoInput(req.query.url) : '';
     const appRoot = getAppRootDir();
+    const installMode = detectInstallMode(appRoot);
+    const localCommitSha = await getLocalCommitSha(appRoot, installMode);
+    const localBuildMtimeMs = getLocalBuildMtimeMs(appRoot);
 
     let configuredUrl =
       queryUrl ||
@@ -2323,10 +2540,11 @@ async function startServer() {
       normalizeUpdateRepoInput(process.env.KLINIK_UPDATE_MANIFEST_URL || '');
 
     // Auto-detect origin HTTPS GitHub repo if running from git clone and no URL configured
-    if (!configuredUrl && fs.existsSync(path.join(appRoot, '.git'))) {
+    if (!configuredUrl && installMode === 'source_git') {
       try {
         const { stdout } = await execFileAsync('git', ['remote', 'get-url', 'origin'], {
           cwd: appRoot,
+          env: getNodeSpawnEnv(),
           timeout: 3000,
         });
         const originUrl = normalizeUpdateRepoInput(stdout.trim());
@@ -2345,16 +2563,19 @@ async function startServer() {
     let sourceMode: AppUpdateInfo['sourceMode'] = 'local';
     let releaseNotes = 'Versi terpasang saat ini berjalan normal.';
     let changelog: string[] = [
+      'Import Data Pasien, Rekam Medis (.xls/.xlsx/.csv), Obat & Tarif tanpa batas baris (unlimited)',
       'Lembar Informed Consent editable & cetak A4 + Import Dokumen Word/PDF',
       'Upload foto hasil pemeriksaan & penandaan wilayah tubuh interaktif di EMR',
       'Input & hapus SDM lengkap dengan foto + ganti logo klinik di Pengaturan',
     ];
     let assets: AppUpdateAsset[] = [];
-    let canApplyServerUpdate = fs.existsSync(path.join(appRoot, '.git'));
+    let remoteCommitSha = '';
+    let remoteCommitMessage = '';
+    let canApplyServerUpdate = installMode !== 'packaged_readonly';
     let updateHint =
       'Masukkan repositori GitHub (contoh: user/klinik-wijaya atau https://github.com/...) atau URL Manifest JSON HTTPS untuk memeriksa rilis daring terbaru.';
 
-    // 1. Check remote HTTPS manifest or GitHub release/tags/package.json if configured
+    // 1. Check remote HTTPS manifest or GitHub release/commits/package.json if configured
     if (configuredUrl) {
       const validated = await validateExternalUpdateUrl(configuredUrl);
       if (!validated) {
@@ -2366,17 +2587,53 @@ async function startServer() {
           if (gh) {
             sourceMode = 'github';
             releasePageUrl = `https://github.com/${gh.owner}/${gh.repo}/releases`;
-            const apiUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/releases/latest`;
-            const resp = await fetch(apiUrl, {
-              headers: {
-                Accept: 'application/vnd.github+json',
-                'User-Agent': 'Klinik-Wijaya-Updater',
-              },
-              signal: AbortSignal.timeout(7000),
-            });
 
-            if (resp.ok) {
-              const data = (await resp.json()) as {
+            const [relResp, commitResp] = await Promise.all([
+              fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/releases/latest`, {
+                headers: {
+                  Accept: 'application/vnd.github+json',
+                  'User-Agent': 'Klinik-Wijaya-Updater',
+                },
+                signal: AbortSignal.timeout(7000),
+              }).catch(() => null),
+              fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/commits/HEAD`, {
+                headers: {
+                  Accept: 'application/vnd.github+json',
+                  'User-Agent': 'Klinik-Wijaya-Updater',
+                },
+                signal: AbortSignal.timeout(7000),
+              }).catch(() => null),
+            ]);
+
+            let remoteCommitDateMs = 0;
+            if (commitResp && commitResp.ok) {
+              const commitJson = (await commitResp.json()) as {
+                sha?: string;
+                html_url?: string;
+                commit?: {
+                  message?: string;
+                  committer?: { date?: string };
+                  author?: { date?: string };
+                };
+              };
+              if (typeof commitJson.sha === 'string') {
+                remoteCommitSha = commitJson.sha.trim();
+              }
+              const rawMsg = commitJson.commit?.message || '';
+              remoteCommitMessage = rawMsg.split('\n')[0].trim();
+              const commitDateStr =
+                commitJson.commit?.committer?.date || commitJson.commit?.author?.date;
+              if (commitDateStr) {
+                publishedAt = publishedAt || commitDateStr;
+                const parsedMs = Date.parse(commitDateStr);
+                if (Number.isFinite(parsedMs)) {
+                  remoteCommitDateMs = parsedMs;
+                }
+              }
+            }
+
+            if (relResp && relResp.ok) {
+              const data = (await relResp.json()) as {
                 tag_name?: string;
                 name?: string;
                 body?: string;
@@ -2391,7 +2648,7 @@ async function startServer() {
               const remoteVer = (data.tag_name || data.name || currentVersion).replace(/^v/i, '');
               latestVersion = remoteVer;
               hasUpdate = compareSemver(remoteVer, currentVersion) > 0;
-              publishedAt = data.published_at;
+              publishedAt = data.published_at || publishedAt;
               if (data.html_url && data.html_url.startsWith('https://')) {
                 releasePageUrl = data.html_url;
               }
@@ -2419,16 +2676,15 @@ async function startServer() {
                   }))
                   .slice(0, 12);
               }
-              updateHint = hasUpdate
-                ? `Tersedia rilis GitHub v${remoteVer}${assets.length > 0 ? ` (${assets.length} file installer siap unduh)` : ''}.`
-                : `Aplikasi sudah menggunakan versi terbaru (v${currentVersion}).`;
             } else {
-              // Fallback: check package.json on default branch & latest tags
-              let fallbackFound = false;
+              // Fallback: check package.json on default branch
               try {
                 const pkgResp = await fetch(
                   `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/HEAD/package.json`,
-                  { headers: { 'User-Agent': 'Klinik-Wijaya-Updater' }, signal: AbortSignal.timeout(5000) }
+                  {
+                    headers: { 'User-Agent': 'Klinik-Wijaya-Updater' },
+                    signal: AbortSignal.timeout(5000),
+                  }
                 );
                 if (pkgResp.ok) {
                   const pkgJson = (await pkgResp.json()) as { version?: string; name?: string };
@@ -2436,20 +2692,54 @@ async function startServer() {
                     const remoteVer = pkgJson.version.replace(/^v/i, '');
                     latestVersion = remoteVer;
                     hasUpdate = compareSemver(remoteVer, currentVersion) > 0;
-                    releaseNotes = `Cabang utama GitHub (package.json v${remoteVer})`;
                     releasePageUrl = `https://github.com/${gh.owner}/${gh.repo}`;
-                    updateHint = hasUpdate
-                      ? `Tersedia versi v${remoteVer} di repositori GitHub. Klik Update Aplikasi Sekarang atau unduh dari GitHub.`
-                      : `Kode pada repositori GitHub sama dengan versi terpasang (v${currentVersion}).`;
-                    fallbackFound = true;
+                    releaseNotes = remoteCommitMessage
+                      ? `Commit terbaru GitHub: ${remoteCommitMessage}`
+                      : `Cabang utama GitHub (package.json v${remoteVer})`;
                   }
                 }
               } catch {
                 // ignore fallback error
               }
-              if (!fallbackFound) {
-                updateHint = `Repositori GitHub belum memiliki GitHub Release resmi (HTTP ${resp.status}). Pastikan repo bersifat publik atau sudah mempublikasikan Release.`;
+            }
+
+            // Detect newer commits on GitHub even if package.json version stayed 1.0.0
+            if (remoteCommitSha) {
+              const shortRemote = remoteCommitSha.slice(0, 7);
+              const commitChanged =
+                localCommitSha.length >= 7 && !remoteCommitSha.startsWith(localCommitSha.slice(0, 7));
+              const newerThanLocalBuild =
+                !localCommitSha &&
+                remoteCommitDateMs > 0 &&
+                localBuildMtimeMs > 0 &&
+                remoteCommitDateMs > localBuildMtimeMs + 90_000;
+
+              if (commitChanged || newerThanLocalBuild) {
+                hasUpdate = true;
+                if (compareSemver(latestVersion, currentVersion) <= 0) {
+                  latestVersion = `${currentVersion} (${shortRemote})`;
+                }
+                if (remoteCommitMessage) {
+                  releaseNotes = `Pembaruan GitHub (${shortRemote}): ${remoteCommitMessage}`;
+                  if (!changelog.includes(remoteCommitMessage)) {
+                    changelog = [`Commit ${shortRemote}: ${remoteCommitMessage}`, ...changelog].slice(
+                      0,
+                      10
+                    );
+                  }
+                }
               }
+            }
+
+            if (hasUpdate) {
+              updateHint =
+                installMode === 'packaged_readonly'
+                  ? `Tersedia pembaruan v${latestVersion} di GitHub. Unduh installer (.deb/.AppImage/.exe) terbaru atau jalankan dari folder instalasi Linux Mint.`
+                  : `Tersedia pembaruan v${latestVersion} di GitHub. Klik "Update Aplikasi Sekarang" untuk mengunduh kode terbaru, membangun ulang, dan me-restart server otomatis.`;
+            } else if (remoteCommitSha) {
+              updateHint = `Kode lokal sudah selaras dengan GitHub (${remoteCommitSha.slice(0, 7)}). Jika Anda baru saja melakukan perubahan di AI Studio, pastikan sudah di-Push ke GitHub terlebih dahulu lalu klik Periksa Pembaruan lagi.`;
+            } else {
+              updateHint = `Repositori GitHub tidak mengembalikan info rilis terbaru (HTTP ${relResp?.status ?? 'error'}). Pastikan repositori bersifat publik.`;
             }
           } else {
             sourceMode = 'manifest';
@@ -2479,7 +2769,9 @@ async function startServer() {
               }
               if (Array.isArray(data.assets)) {
                 assets = data.assets
-                  .filter((a) => a && typeof a.downloadUrl === 'string' && a.downloadUrl.startsWith('https://'))
+                  .filter(
+                    (a) => a && typeof a.downloadUrl === 'string' && a.downloadUrl.startsWith('https://')
+                  )
                   .slice(0, 10);
               }
               updateHint = hasUpdate
@@ -2497,27 +2789,55 @@ async function startServer() {
     }
 
     // 2. Also check local .git upstream commits if running from source git repo
-    if (fs.existsSync(path.join(appRoot, '.git'))) {
+    if (installMode === 'source_git') {
       try {
-        await execFileAsync('git', ['fetch', '--quiet'], { cwd: appRoot, timeout: 6000 });
-        const { stdout } = await execFileAsync(
-          'git',
-          ['rev-list', '--count', 'HEAD..@{u}'],
-          { cwd: appRoot, timeout: 4000 }
-        );
-        const behindCount = Number(stdout.trim()) || 0;
-        if (behindCount > 0) {
-          sourceMode = sourceMode === 'github' ? 'github' : 'git';
-          hasUpdate = true;
-          canApplyServerUpdate = true;
-          if (latestVersion === currentVersion) {
-            latestVersion = `${currentVersion}+${behindCount}commit`;
+        const ghCheck = configuredUrl ? parseGithubRepo(new URL(configuredUrl)) : null;
+        if (ghCheck) {
+          await execFileAsync(
+            'git',
+            ['fetch', '--quiet', `https://github.com/${ghCheck.owner}/${ghCheck.repo}.git`, 'HEAD'],
+            { cwd: appRoot, env: getNodeSpawnEnv(), timeout: 8000 }
+          );
+          const { stdout } = await execFileAsync(
+            'git',
+            ['rev-list', '--count', 'HEAD..FETCH_HEAD'],
+            { cwd: appRoot, env: getNodeSpawnEnv(), timeout: 4000 }
+          );
+          const behindCount = Number(stdout.trim()) || 0;
+          if (behindCount > 0) {
+            sourceMode = 'github';
+            hasUpdate = true;
+            canApplyServerUpdate = true;
+            if (latestVersion === currentVersion) {
+              latestVersion = `${currentVersion} (+${behindCount} commit)`;
+            }
+            updateHint =
+              'Tersedia commit baru di GitHub. Klik "Update Aplikasi Sekarang" untuk menarik pembaruan, build ulang, dan restart otomatis.';
           }
-          releaseNotes = `Tersedia ${behindCount} pembaruan commit baru pada repositori Git server.`;
-          updateHint = 'Klik "Update Aplikasi Sekarang" untuk menarik pembaruan & build ulang otomatis.';
-        } else if (sourceMode === 'local') {
-          sourceMode = 'git';
-          updateHint = `Repositori Git lokal sudah mutakhir pada versi v${currentVersion}.`;
+        } else {
+          await execFileAsync('git', ['fetch', '--quiet'], {
+            cwd: appRoot,
+            env: getNodeSpawnEnv(),
+            timeout: 6000,
+          });
+          const { stdout } = await execFileAsync('git', ['rev-list', '--count', 'HEAD..@{u}'], {
+            cwd: appRoot,
+            env: getNodeSpawnEnv(),
+            timeout: 4000,
+          });
+          const behindCount = Number(stdout.trim()) || 0;
+          if (behindCount > 0) {
+            sourceMode = 'git';
+            hasUpdate = true;
+            canApplyServerUpdate = true;
+            latestVersion = `${currentVersion} (+${behindCount} commit)`;
+            releaseNotes = `Tersedia ${behindCount} pembaruan commit baru pada repositori Git server.`;
+            updateHint =
+              'Klik "Update Aplikasi Sekarang" untuk menarik pembaruan, build ulang, dan restart otomatis.';
+          } else if (sourceMode === 'local') {
+            sourceMode = 'git';
+            updateHint = `Repositori Git lokal sudah mutakhir pada versi v${currentVersion}.`;
+          }
         }
       } catch {
         // Not tracking upstream remote or offline; keep remote status
@@ -2543,6 +2863,10 @@ async function startServer() {
       assets,
       canApplyServerUpdate,
       updateHint,
+      installMode,
+      localCommitSha: localCommitSha ? localCommitSha.slice(0, 7) : undefined,
+      remoteCommitSha: remoteCommitSha ? remoteCommitSha.slice(0, 7) : undefined,
+      remoteCommitMessage: remoteCommitMessage || undefined,
     };
     res.json(info);
   });
@@ -2555,51 +2879,211 @@ async function startServer() {
     );
     broadcastEvent('backups:updated', db.backups);
 
-    const appRoot = getAppRootDir();
-    if (fs.existsSync(path.join(appRoot, '.git'))) {
-      try {
-        const configuredUrl = normalizeUpdateRepoInput(db.settings.updateRepoUrl || '');
-        const validated = configuredUrl ? await validateExternalUpdateUrl(configuredUrl) : null;
-        const gh = validated ? parseGithubRepo(validated) : null;
-
-        if (gh) {
-          await execFileAsync(
-            'git',
-            ['pull', '--ff-only', `https://github.com/${gh.owner}/${gh.repo}.git`],
-            { cwd: appRoot, timeout: 25000 }
-          );
-        } else {
-          await execFileAsync('git', ['pull', '--ff-only'], { cwd: appRoot, timeout: 25000 });
-        }
-        await execFileAsync('npm', ['run', 'build'], { cwd: appRoot, timeout: 90000 });
-        const newVersion = readInstalledAppVersion();
-        res.json({
-          ok: true,
-          applied: true,
-          version: newVersion,
-          safetySnapshot,
-          message: `Pembaruan berhasil diterapkan (v${newVersion}) dan backup pengaman ${safetySnapshot.filename} telah disimpan. Muat ulang halaman atau restart aplikasi untuk menikmati pembaruan.`,
-        });
-        return;
-      } catch (err) {
-        res.json({
-          ok: true,
-          applied: false,
-          version: readInstalledAppVersion(),
-          safetySnapshot,
-          message: `Backup pengaman ${safetySnapshot.filename} sudah dibuat, namun pembaruan otomatis Git gagal (${err instanceof Error ? err.message : 'offline'}). Silakan unduh installer rilis terbaru (.deb / .AppImage / .exe) dari tautan di atas atau jalankan git pull.`,
-        });
-        return;
+    const reqBody = (req.body || {}) as { repoUrl?: string };
+    const requestedRepo =
+      typeof reqBody.repoUrl === 'string' ? normalizeUpdateRepoInput(reqBody.repoUrl) : '';
+    if (requestedRepo && requestedRepo !== normalizeUpdateRepoInput(db.settings.updateRepoUrl || '')) {
+      const validReqUrl = await validateExternalUpdateUrl(requestedRepo);
+      if (validReqUrl) {
+        db.settings.updateRepoUrl = requestedRepo;
+        saveDatabase(db);
       }
     }
 
-    res.json({
-      ok: true,
-      applied: false,
-      version: readInstalledAppVersion(),
-      safetySnapshot,
-      message: `Backup pengaman ${safetySnapshot.filename} berhasil dibuat sebelum update. Karena aplikasi berjalan dalam mode paket rilis (.exe / .deb / AppImage), silakan unduh dan pasang installer terbaru tanpa menghapus folder data klinik.`,
-    });
+    const appRoot = getAppRootDir();
+    const installMode = detectInstallMode(appRoot);
+
+    if (installMode === 'packaged_readonly') {
+      res.json({
+        ok: true,
+        applied: false,
+        restarting: false,
+        installMode,
+        version: readInstalledAppVersion(),
+        safetySnapshot,
+        message: `Backup pengaman ${safetySnapshot.filename} berhasil dibuat, TETAPI update otomatis 1-klik tidak bisa diterapkan karena aplikasi berjalan dari paket installer (.deb / .AppImage / .exe) yang bersifat read-only. Silakan unduh & pasang installer versi terbaru atau jalankan dari folder sumber (INSTALL_KLINIK_MINT.sh).`,
+      });
+      return;
+    }
+
+    const configuredUrl =
+      requestedRepo ||
+      normalizeUpdateRepoInput(db.settings.updateRepoUrl || '') ||
+      normalizeUpdateRepoInput(process.env.KLINIK_UPDATE_MANIFEST_URL || '');
+    const validated = configuredUrl ? await validateExternalUpdateUrl(configuredUrl) : null;
+    const gh = validated ? parseGithubRepo(validated) : null;
+    const spawnEnv = getNodeSpawnEnv();
+    const npmBin = resolveNpmBin();
+    let appliedCommitSha = '';
+
+    try {
+      if (installMode === 'source_git') {
+        const remoteTarget = gh ? `https://github.com/${gh.owner}/${gh.repo}.git` : 'origin';
+        await execFileAsync('git', ['fetch', '--force', remoteTarget, 'HEAD'], {
+          cwd: appRoot,
+          env: spawnEnv,
+          timeout: 45000,
+        });
+        const { stdout: fetchShaOut } = await execFileAsync('git', ['rev-parse', 'FETCH_HEAD'], {
+          cwd: appRoot,
+          env: spawnEnv,
+          timeout: 5000,
+        });
+        appliedCommitSha = fetchShaOut.trim();
+
+        // Discard local changes on generated lock/build files so merge never aborts on them
+        const safeCleanTargets = ['dist-server', 'dist', 'package-lock.json', 'bun.lock'];
+        for (const rel of safeCleanTargets) {
+          if (fs.existsSync(path.join(appRoot, rel))) {
+            try {
+              await execFileAsync('git', ['checkout', '--', rel], {
+                cwd: appRoot,
+                env: spawnEnv,
+                timeout: 5000,
+              });
+            } catch {
+              // ignore untracked paths
+            }
+          }
+        }
+
+        try {
+          await execFileAsync('git', ['merge', '--ff-only', 'FETCH_HEAD'], {
+            cwd: appRoot,
+            env: spawnEnv,
+            timeout: 25000,
+          });
+        } catch (mergeErr) {
+          // Fallback when repo was initialized from ZIP with unrelated history (only if data/ is NOT tracked in FETCH_HEAD)
+          const { stdout: trackedDataCheck } = await execFileAsync(
+            'git',
+            ['ls-tree', '-r', '--name-only', 'FETCH_HEAD', '--', 'data'],
+            { cwd: appRoot, env: spawnEnv, timeout: 5000 }
+          ).catch(() => ({ stdout: 'data/' }));
+
+          if (trackedDataCheck.trim()) {
+            throw mergeErr;
+          }
+          await execFileAsync('git', ['reset', '--hard', 'FETCH_HEAD'], {
+            cwd: appRoot,
+            env: spawnEnv,
+            timeout: 25000,
+          });
+        }
+      } else {
+        // source_folder (installed via ZIP without .git): download latest tarball from GitHub and overlay source files
+        if (!gh) {
+          res.json({
+            ok: true,
+            applied: false,
+            restarting: false,
+            installMode,
+            version: readInstalledAppVersion(),
+            safetySnapshot,
+            message: `Backup pengaman ${safetySnapshot.filename} sudah dibuat, tetapi alamat repositori GitHub belum diisi. Isi kolom "Repositori GitHub" (contoh: akun/klinik-wijaya) lalu klik Update lagi.`,
+          });
+          return;
+        }
+
+        const commitMetaResp = await fetch(
+          `https://api.github.com/repos/${gh.owner}/${gh.repo}/commits/HEAD`,
+          {
+            headers: {
+              Accept: 'application/vnd.github+json',
+              'User-Agent': 'Klinik-Wijaya-Updater',
+            },
+            signal: AbortSignal.timeout(7000),
+          }
+        ).catch(() => null);
+        if (commitMetaResp && commitMetaResp.ok) {
+          const commitJson = (await commitMetaResp.json()) as { sha?: string };
+          if (typeof commitJson.sha === 'string') {
+            appliedCommitSha = commitJson.sha.trim();
+          }
+        }
+
+        const tarballUrl = `https://codeload.github.com/${gh.owner}/${gh.repo}/tar.gz/HEAD`;
+        const tarResp = await fetch(tarballUrl, {
+          headers: { 'User-Agent': 'Klinik-Wijaya-Updater' },
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!tarResp.ok) {
+          throw new Error(`Gagal mengunduh arsip kode dari GitHub (HTTP ${tarResp.status}). Pastikan repo bersifat publik.`);
+        }
+        const tarBuf = Buffer.from(await tarResp.arrayBuffer());
+        const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'kw-update-'));
+        const tarFile = path.join(tmpBase, 'repo.tar.gz');
+        const extractDir = path.join(tmpBase, 'src');
+        fs.mkdirSync(extractDir, { recursive: true });
+        try {
+          fs.writeFileSync(tarFile, tarBuf);
+          await execFileAsync('tar', ['-xzf', tarFile, '-C', extractDir, '--strip-components=1'], {
+            env: spawnEnv,
+            timeout: 30000,
+          });
+          copyDirOverlay(extractDir, appRoot, true);
+        } finally {
+          fs.rmSync(tmpBase, { recursive: true, force: true });
+        }
+      }
+
+      // Install any newly added npm dependencies cleanly before rebuilding
+      try {
+        await execFileAsync(npmBin, ['install', '--no-audit', '--no-fund'], {
+          cwd: appRoot,
+          env: spawnEnv,
+          timeout: 120000,
+        });
+      } catch {
+        await execFileAsync(npmBin, ['install', '--legacy-peer-deps', '--no-audit', '--no-fund'], {
+          cwd: appRoot,
+          env: spawnEnv,
+          timeout: 120000,
+        });
+      }
+
+      await execFileAsync(npmBin, ['run', 'build'], {
+        cwd: appRoot,
+        env: spawnEnv,
+        timeout: 120000,
+      });
+
+      const newVersion = readInstalledAppVersion();
+      writeLocalUpdateMeta({
+        commitSha: appliedCommitSha || undefined,
+        updatedAt: new Date().toISOString(),
+        repoUrl: configuredUrl || undefined,
+      });
+
+      const willAutoRestart = process.env.NODE_ENV === 'production';
+      res.json({
+        ok: true,
+        applied: true,
+        restarting: willAutoRestart,
+        installMode,
+        version: newVersion,
+        commitSha: appliedCommitSha ? appliedCommitSha.slice(0, 7) : undefined,
+        safetySnapshot,
+        message: willAutoRestart
+          ? `Pembaruan v${newVersion}${appliedCommitSha ? ` (${appliedCommitSha.slice(0, 7)})` : ''} berhasil diunduh dan dikompilasi! Server sedang restart otomatis, tunggu beberapa detik hingga halaman dimuat ulang...`
+          : `Pembaruan v${newVersion}${appliedCommitSha ? ` (${appliedCommitSha.slice(0, 7)})` : ''} berhasil diunduh dan dikompilasi.`,
+      });
+
+      if (willAutoRestart) {
+        scheduleSelfRestart(appRoot);
+      }
+      return;
+    } catch (err) {
+      res.json({
+        ok: true,
+        applied: false,
+        restarting: false,
+        installMode,
+        version: readInstalledAppVersion(),
+        safetySnapshot,
+        message: `Backup pengaman ${safetySnapshot.filename} sudah dibuat, namun pembaruan otomatis gagal (${err instanceof Error ? err.message : 'kesalahan jaringan/git'}). Pastikan PC Server terhubung internet dan folder aplikasi dapat ditulis.`,
+      });
+    }
   });
 
   app.post('/api/accounts', requireAuth, requireServerAdmin, (req, res) => {
@@ -4830,6 +5314,7 @@ async function startServer() {
   });
 
   const httpServer = http.createServer(app);
+  activeHttpServerRef = httpServer;
 
   // =========================================================================
   // VITE / STATIC SPA FALLBACK
@@ -4850,6 +5335,7 @@ async function startServer() {
     const distDir = path.resolve(appRoot, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
