@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BellRing,
+  Bluetooth,
   BookOpen,
   Camera,
   Check,
@@ -16,6 +17,7 @@ import {
   Monitor,
   Palette,
   Plus,
+  Printer,
   Puzzle,
   RefreshCw,
   RotateCcw,
@@ -37,6 +39,17 @@ import {
   VISTA_THEMES,
 } from '../modules/registry.ts';
 import { apiFetch, getAuthToken } from '../lib/api.ts';
+import {
+  connectBluetoothPrinter,
+  disconnectBluetoothPrinter,
+  getBluetoothPrinterStatus,
+  getThermalPaperWidth,
+  isBluetoothSupported,
+  printTestBluetooth,
+  setThermalPaperWidth,
+  type ThermalPaperWidth,
+} from '../lib/bluetoothPrint.ts';
+import { DEFAULT_CLINIC_LOGO_URL } from '../lib/patientFormat.ts';
 import {
   downloadTariffsExcel,
   mapRowsToTariffs,
@@ -239,6 +252,64 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
   const restoreFileInputRef = useRef<HTMLInputElement>(null);
 
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Printer Biasa & Printer Thermal Bluetooth State
+  const [btStatus, setBtStatus] = useState(() => getBluetoothPrinterStatus());
+  const [btPaperWidth, setBtPaperWidth] = useState<ThermalPaperWidth>(() => getThermalPaperWidth());
+  const [btBusy, setBtBusy] = useState(false);
+
+  const handleConnectBtPrinter = async () => {
+    setBtBusy(true);
+    setNotice(null);
+    try {
+      const deviceName = await connectBluetoothPrinter();
+      setBtStatus(getBluetoothPrinterStatus());
+      setNotice({
+        type: 'ok',
+        text: `Printer Bluetooth "${deviceName}" berhasil terhubung dan siap cetak.`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal menghubungkan printer Bluetooth.',
+      });
+    } finally {
+      setBtBusy(false);
+    }
+  };
+
+  const handleDisconnectBtPrinter = () => {
+    disconnectBluetoothPrinter();
+    setBtStatus(getBluetoothPrinterStatus());
+    setNotice({ type: 'ok', text: 'Koneksi printer Bluetooth diputuskan.' });
+  };
+
+  const handleTestBtPrint = async () => {
+    setBtBusy(true);
+    setNotice(null);
+    try {
+      setThermalPaperWidth(btPaperWidth);
+      await printTestBluetooth({
+        ...settings,
+        clinicName,
+        clinicAddress,
+        city,
+        phone,
+      });
+      setBtStatus(getBluetoothPrinterStatus());
+      setNotice({
+        type: 'ok',
+        text: `Uji cetak thermal (${btPaperWidth}mm) berhasil dikirim ke printer Bluetooth.`,
+      });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal melakukan uji cetak Bluetooth.',
+      });
+    } finally {
+      setBtBusy(false);
+    }
+  };
 
   const filteredFonts = useMemo(() => {
     if (fontCategoryFilter === 'Semua') return CLINIC_FONT_OPTIONS;
@@ -1744,16 +1815,16 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
         <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
-              src={clinicLogoDataUrl || '/src/assets/images/klinik_wijaya_emblem_1796218543093.jpg'}
+              src={clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
               alt="Logo Klinik"
               className="w-14 h-14 rounded-lg object-cover border border-slate-300 dark:border-slate-700 bg-white shrink-0"
             />
             <div className="text-xs">
               <div className="font-semibold text-slate-900 dark:text-white">
-                Logo Resmi Klinik
+                Logo Resmi Klinik (Otomatis Link ke Semua Dokumen)
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Ditampilkan di bilah atas workstation, halaman login, portal pasien, serta kop surat medis &amp; Informed Consent (A4).
+                Otomatis sinkron ke kop Surat Medis, Informed Consent, Kwitansi Kasir, Struk Apotek, Hasil Lab, Ringkasan Rekam Medis, Tiket Antrean, Laporan Keuangan, serta Login &amp; Portal Pasien.
               </p>
             </div>
           </div>
@@ -1960,6 +2031,131 @@ export const SettingsModulesView: React.FC<SettingsModulesViewProps> = ({
           </div>
         )}
       </form>
+      )}
+
+      {/* Pengaturan Printer Biasa & Printer Thermal Bluetooth (di Tab Identitas Klinik) */}
+      {settingsTab === 'clinic' && (
+        <div className="p-5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <Bluetooth className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+              <div>
+                <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+                  Pengaturan Printer (Printer Biasa &amp; Printer Thermal Bluetooth)
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Hubungkan printer struk Bluetooth ESC/POS (58mm / 80mm) atau gunakan printer biasa A4/Thermal via dialog cetak sistem.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Lebar Kertas Thermal Default"
+                value={btPaperWidth}
+                onChange={(e) => {
+                  const width = e.target.value as ThermalPaperWidth;
+                  setBtPaperWidth(width);
+                  setThermalPaperWidth(width);
+                }}
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                <option value="58">Thermal 58mm (32 kolom)</option>
+                <option value="80">Thermal 80mm (48 kolom)</option>
+              </select>
+              {btStatus.connected ? (
+                <button
+                  type="button"
+                  onClick={handleDisconnectBtPrinter}
+                  className="vista-aero-button px-3 py-1.5 rounded-lg text-xs font-medium text-red-700 dark:text-red-400 cursor-pointer"
+                >
+                  Putus Bluetooth ({btStatus.deviceName})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={btBusy || !isBluetoothSupported()}
+                  onClick={() => void handleConnectBtPrinter()}
+                  className="vista-primary-button px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Bluetooth className="w-3.5 h-3.5" />
+                  {btBusy ? 'Menghubungkan...' : 'Hubungkan Printer Bluetooth'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={btBusy || !isBluetoothSupported()}
+                onClick={() => void handleTestBtPrint()}
+                className="vista-aero-button px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Uji Cetak Bluetooth
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="vista-aero-button px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Uji Printer Biasa
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1">
+              <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Bluetooth className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                Status Printer Bluetooth Direct (Web Bluetooth ESC/POS)
+              </div>
+              <div className="text-slate-600 dark:text-slate-300">
+                {btStatus.connected ? (
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                    Terhubung ke: {btStatus.deviceName} (Siap cetak kwitansi, struk apotek, tiket antrean, &amp; ringkasan RM)
+                  </span>
+                ) : btStatus.deviceName ? (
+                  <span>
+                    Perangkat terakhir: <strong>{btStatus.deviceName}</strong> (klik Hubungkan atau langsung tekan tombol Bluetooth saat mencetak).
+                  </span>
+                ) : (
+                  <span>Belum ada printer Bluetooth terhubung. Gunakan Chrome / Edge / Chromium untuk pairing BLE langsung.</span>
+                )}
+              </div>
+              {!isBluetoothSupported() && (
+                <div className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Browser ini tidak mendukung Web Bluetooth API. Gunakan tombol <strong>Printer Biasa</strong> untuk mencetak via printer sistem (CUPS/Windows).
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1">
+              <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Printer className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
+                Printer Biasa (USB / Wi-Fi / Bluetooth OS Linux &amp; Windows)
+              </div>
+              <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                Semua dokumen (Kwitansi Kasir, Struk Apotek, Surat Medis, Informed Consent, Hasil Lab, Tiket Antrean, dan Ringkasan RM) mendukung pilihan kertas <strong>A4</strong>, <strong>Thermal 58mm</strong>, dan <strong>Thermal 80mm</strong> menggunakan tombol <strong>Printer Biasa</strong>.
+              </p>
+            </div>
+          </div>
+
+          {/* Printable Test Sheet Preview (hidden on screen, printed cleanly when testing Uji Printer Biasa) */}
+          <div className="hidden print:block print-sheet p-5 bg-white text-slate-900 space-y-2 text-xs">
+            <div className="flex items-center gap-3 border-b-2 border-slate-900 pb-2">
+              <img
+                src={clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+                alt="Logo Klinik"
+                className="w-12 h-12 object-contain rounded"
+              />
+              <div>
+                <div className="font-bold text-base uppercase">{clinicName}</div>
+                <div>{clinicAddress}{city ? `, ${city}` : ''}</div>
+                <div>Telp {phone}</div>
+              </div>
+            </div>
+            <div className="font-semibold pt-1">UJI CETAK KOP SURAT &amp; PRINTER KLINIK</div>
+            <p>Konfigurasi printer biasa dan kop identitas klinik aktif dan siap digunakan.</p>
+          </div>
+        </div>
       )}
 
       {/* TAB 4: Konektivitas Multi-PC (Wi-Fi Router LAN), Data Seluler & HP + Akun */}

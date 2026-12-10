@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bluetooth,
   Check,
   CheckCircle2,
   Copy,
@@ -8,12 +9,24 @@ import {
   Megaphone,
   MessageCircle,
   Plus,
+  Printer,
   Search,
   Stethoscope,
   X,
 } from 'lucide-react';
 import { CLINIC_POLIS } from '../modules/registry.ts';
 import { apiFetch } from '../lib/api.ts';
+import {
+  DEFAULT_CLINIC_LOGO_URL,
+  formatPatientBinLabel,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
+import {
+  getThermalPaperWidth,
+  printQueueTicketBluetooth,
+  setThermalPaperWidth,
+  type ThermalPaperWidth,
+} from '../lib/bluetoothPrint.ts';
 import type { ClinicSettings, Patient, QueueEntry, QueueStatus } from '../types/clinic.ts';
 
 interface QueueViewProps {
@@ -70,12 +83,19 @@ export const QueueView: React.FC<QueueViewProps> = ({
   const [walkInSearch, setWalkInSearch] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [newPatientName, setNewPatientName] = useState('');
+  const [newParentName, setNewParentName] = useState('');
   const [newNik, setNewNik] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [walkInPoli, setWalkInPoli] = useState<string>(CLINIC_POLIS[0]);
   const [walkInComplaint, setWalkInComplaint] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  // Print Queue Ticket Modal
+  const [ticketEntry, setTicketEntry] = useState<QueueEntry | null>(null);
+  const [ticketPaper, setTicketPaper] = useState<'a4' | ThermalPaperWidth>(() => getThermalPaperWidth());
+  const [btPrinting, setBtPrinting] = useState(false);
+  const [btNotice, setBtNotice] = useState<string>('');
 
   // WhatsApp Message Intake Modal
   const [showWaModal, setShowWaModal] = useState(false);
@@ -84,6 +104,11 @@ export const QueueView: React.FC<QueueViewProps> = ({
   const [waResult, setWaResult] = useState<string>('');
   const [copiedReply, setCopiedReply] = useState(false);
 
+  const patientById = useMemo(
+    () => new Map(patients.map((p) => [p.id, p])),
+    [patients]
+  );
+
   const matchingWalkInPatients = useMemo(() => {
     const q = walkInSearch.trim().toLowerCase();
     if (!q) return patients.slice(0, 6);
@@ -91,6 +116,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
       .filter(
         (p) =>
           p.fullName.toLowerCase().includes(q) ||
+          (p.parentName || '').toLowerCase().includes(q) ||
           p.noRm.toLowerCase().includes(q) ||
           p.nik.includes(q) ||
           p.phone.includes(q)
@@ -113,8 +139,10 @@ export const QueueView: React.FC<QueueViewProps> = ({
         }
         if (statusFilter === 'selesai' && item.status !== 'selesai') return false;
         if (qLower) {
+          const linkedPatient = item.patientId ? patientById.get(item.patientId) : undefined;
           return (
             item.patientName.toLowerCase().includes(qLower) ||
+            (linkedPatient?.parentName || '').toLowerCase().includes(qLower) ||
             item.queueNumber.toLowerCase().includes(qLower) ||
             item.bookingCode.toLowerCase().includes(qLower) ||
             item.nik.includes(qLower)
@@ -123,7 +151,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
         return true;
       })
       .sort((a, b) => a.registeredAt.localeCompare(b.registeredAt));
-  }, [queue, poliFilter, statusFilter, search]);
+  }, [queue, poliFilter, statusFilter, search, patientById]);
 
   const counts = useMemo(() => {
     const active = queue.filter((q) => q.status !== 'selesai' && q.status !== 'batal');
@@ -192,6 +220,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
         body: JSON.stringify({
           patientId: walkInMode === 'lama' ? selectedPatientId : undefined,
           patientName: walkInMode === 'baru' ? newPatientName : undefined,
+          parentName: walkInMode === 'baru' ? newParentName.trim() || undefined : undefined,
           nik: walkInMode === 'baru' ? newNik : undefined,
           phone: walkInMode === 'baru' ? newPhone : undefined,
           poli: walkInPoli,
@@ -204,6 +233,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
       setSelectedPatientId('');
       setWalkInSearch('');
       setNewPatientName('');
+      setNewParentName('');
       setNewNik('');
       setNewPhone('');
       setWalkInComplaint('');
@@ -211,6 +241,41 @@ export const QueueView: React.FC<QueueViewProps> = ({
       setError(err instanceof Error ? err.message : 'Gagal mendaftarkan antrean.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePrintQueueTicketBluetooth = async (entry: QueueEntry) => {
+    setBtPrinting(true);
+    setBtNotice('');
+    try {
+      const linked = entry.patientId ? patientById.get(entry.patientId) : undefined;
+      const width: ThermalPaperWidth = ticketPaper === '80' ? '80' : '58';
+      setThermalPaperWidth(width);
+      const clinicSettings: ClinicSettings = settings ?? {
+        clinicName: 'Klinik Wijaya',
+        clinicAddress: '',
+        city: '',
+        phone: '',
+        email: '',
+        kodeFaskes: '',
+        satusehatOrgId: '',
+        satusehatEnv: 'sandbox',
+        satusehatClientId: '',
+        hasSatusehatSecret: false,
+        satusehatSecretMasked: '',
+        autoBackupEnabled: true,
+        backupIntervalHours: 12,
+        activeTheme: 'aero-aurora',
+        glassOpacity: 0.78,
+        enabledModules: [],
+        updatedAt: new Date().toISOString(),
+      };
+      await printQueueTicketBluetooth(entry, clinicSettings, linked);
+      setBtNotice('Tiket antrean terkirim ke printer Bluetooth.');
+    } catch (err) {
+      setBtNotice(err instanceof Error ? err.message : 'Gagal mencetak lewat Bluetooth.');
+    } finally {
+      setBtPrinting(false);
     }
   };
 
@@ -430,7 +495,10 @@ export const QueueView: React.FC<QueueViewProps> = ({
                       </td>
                       <td className="py-3 px-4 align-top">
                         <div className="font-medium text-slate-900 dark:text-slate-100">
-                          {item.patientName}
+                          {(() => {
+                            const linked = item.patientId ? patientById.get(item.patientId) : undefined;
+                            return linked ? formatPatientFullWithBin(linked, item.patientName) : item.patientName;
+                          })()}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                           {item.nik || 'Tanpa NIK'} · {item.phone || '-'}
@@ -466,6 +534,18 @@ export const QueueView: React.FC<QueueViewProps> = ({
                       </td>
                       <td className="py-3 px-4 align-top text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBtNotice('');
+                              setTicketEntry(item);
+                            }}
+                            title="Cetak Tiket Antrean (Printer Biasa / Bluetooth)"
+                            className="vista-aero-button px-2 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Tiket</span>
+                          </button>
                           {waConfirmHref && (
                             <a
                               href={waConfirmHref}
@@ -702,7 +782,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
                     <div className="p-3 rounded-lg border border-teal-600 bg-teal-50/70 dark:bg-teal-950/40 text-xs flex items-start justify-between gap-2">
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-white">
-                          {selectedWalkInPatient.fullName}{' '}
+                          {formatPatientFullWithBin(selectedWalkInPatient)}{' '}
                           <span className="font-mono text-teal-700 dark:text-teal-400">
                             ({selectedWalkInPatient.noRm})
                           </span>
@@ -740,7 +820,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-semibold text-slate-900 dark:text-white">
-                                {p.fullName}
+                                {formatPatientFullWithBin(p)}
                               </span>
                               <span className="font-mono text-teal-700 dark:text-teal-400">
                                 {p.noRm}
@@ -757,7 +837,7 @@ export const QueueView: React.FC<QueueViewProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-3">
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Nama Lengkap Pasien Baru
                     </label>
@@ -766,6 +846,18 @@ export const QueueView: React.FC<QueueViewProps> = ({
                       required
                       value={newPatientName}
                       onChange={(e) => setNewPatientName(e.target.value)}
+                      className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Bin / Binti (Ortu)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Nama Ayah/Ibu"
+                      value={newParentName}
+                      onChange={(e) => setNewParentName(e.target.value)}
                       className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                     />
                   </div>
@@ -846,6 +938,130 @@ export const QueueView: React.FC<QueueViewProps> = ({
           </div>
         </div>
       )}
+      {/* Cetak Tiket Antrean Modal */}
+      {ticketEntry && (() => {
+        const linked = ticketEntry.patientId ? patientById.get(ticketEntry.patientId) : undefined;
+        const binLabel = linked ? formatPatientBinLabel(linked) : '';
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="w-full max-w-md vista-window-frame rounded-xl overflow-hidden vista-window-animate">
+              <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between print:hidden">
+                <span className="font-display text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Printer className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                  Cetak Tiket Antrean
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTicketEntry(null)}
+                  className="p-1 rounded hover:bg-white/40 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-5 bg-white dark:bg-slate-900 space-y-4">
+                <div
+                  className={`print-sheet ${
+                    ticketPaper === '58'
+                      ? 'print-thermal-58 max-w-[260px]'
+                      : ticketPaper === '80'
+                        ? 'print-thermal-80 max-w-[330px]'
+                        : ''
+                  } mx-auto p-4 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2 bg-white text-slate-900`}
+                >
+                  <div className="flex flex-col items-center gap-1 border-b border-dashed border-slate-300 pb-2">
+                    <img
+                      src={settings?.clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+                      alt="Logo Klinik"
+                      className="w-10 h-10 object-contain rounded"
+                    />
+                    <div className="font-display font-bold text-sm uppercase">
+                      {settings?.clinicName || 'Klinik Wijaya'}
+                    </div>
+                    <div className="text-[11px] text-slate-600 leading-tight">
+                      {settings?.clinicAddress || ''}
+                      {settings?.city ? `, ${settings.city}` : ''}
+                    </div>
+                    {settings?.phone && (
+                      <div className="text-[11px] font-mono text-slate-600">
+                        Telp. {settings.phone}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="text-[11px] uppercase tracking-wider text-slate-500 pt-1">
+                    Nomor Antrean Poli
+                  </div>
+                  <div className="font-mono text-4xl font-extrabold tracking-tight text-slate-900">
+                    {ticketEntry.queueNumber}
+                  </div>
+                  <div className="text-xs font-semibold text-teal-700">{ticketEntry.poli}</div>
+
+                  <div className="border-t border-dashed border-slate-300 pt-2 text-xs space-y-0.5 text-left">
+                    <div>
+                      <span className="text-slate-500">Pasien:</span>{' '}
+                      <span className="font-semibold">{ticketEntry.patientName}</span>
+                    </div>
+                    {binLabel && (
+                      <div>
+                        <span className="text-slate-500">Ortu:</span>{' '}
+                        <span className="font-medium">{binLabel}</span>
+                      </div>
+                    )}
+                    <div className="font-mono text-[11px] text-slate-600">
+                      Kode: {ticketEntry.bookingCode} · {new Date(ticketEntry.registeredAt).toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                </div>
+
+                {btNotice && (
+                  <div className="p-2.5 rounded-md bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 print:hidden">
+                    {btNotice}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 print:hidden">
+                  <select
+                    aria-label="Ukuran Kertas Tiket"
+                    value={ticketPaper}
+                    onChange={(e) => {
+                      const val = e.target.value as 'a4' | ThermalPaperWidth;
+                      setTicketPaper(val);
+                      if (val === '58' || val === '80') {
+                        setThermalPaperWidth(val);
+                      }
+                    }}
+                    className="px-2.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="58">Thermal 58mm</option>
+                    <option value="80">Thermal 80mm</option>
+                    <option value="a4">Kertas A4 / Biasa</option>
+                  </select>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="vista-aero-button px-3 py-2 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Printer Biasa
+                    </button>
+                    <button
+                      type="button"
+                      disabled={btPrinting}
+                      onClick={() => void handlePrintQueueTicketBluetooth(ticketEntry)}
+                      className="vista-primary-button px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <Bluetooth className="w-3.5 h-3.5" />
+                      {btPrinting ? 'Mencetak...' : 'Bluetooth'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

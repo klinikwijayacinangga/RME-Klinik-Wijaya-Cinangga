@@ -30,6 +30,10 @@ import {
 import { apiFetch } from '../lib/api.ts';
 import { resizeImageFileToDataUrl } from '../lib/imageUtils.ts';
 import {
+  formatPatientBinLabel,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
+import {
   getGoogleAccessToken,
   googleSignIn,
   initGoogleAuth,
@@ -161,7 +165,7 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
   const [attachments, setAttachments] = useState<DriveAttachment[]>([]);
   const [examPhotos, setExamPhotos] = useState<ExamPhotoAttachment[]>([]);
   const [bodyMarkers, setBodyMarkers] = useState<BodyRegionMarker[]>([]);
-  const [showBodyDiagram, setShowBodyDiagram] = useState(false);
+  const [showBodyDiagram, setShowBodyDiagram] = useState(true);
   const [expandedHistoryVisualId, setExpandedHistoryVisualId] = useState<string | null>(null);
   const [lightboxPhoto, setLightboxPhoto] = useState<{
     title: string;
@@ -213,6 +217,7 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
     return patients.filter(
       (p) =>
         p.fullName.toLowerCase().includes(q) ||
+        (p.parentName || '').toLowerCase().includes(q) ||
         p.noRm.toLowerCase().includes(q) ||
         p.nik.includes(q) ||
         p.phone.includes(q)
@@ -525,7 +530,6 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
       setAttachments([]);
       setExamPhotos([]);
       setBodyMarkers([]);
-      setShowBodyDiagram(false);
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -587,6 +591,7 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
                     const first = patients.find(
                       (p) =>
                         p.fullName.toLowerCase().includes(q) ||
+                        (p.parentName || '').toLowerCase().includes(q) ||
                         p.noRm.toLowerCase().includes(q) ||
                         p.nik.includes(q)
                     );
@@ -604,7 +609,7 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
             >
               {(matchingPatients.length > 0 ? matchingPatients : patients).map((p) => (
                 <option key={p.id} value={p.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
-                  {p.fullName} — {p.noRm}
+                  {formatPatientFullWithBin(p)} — {p.noRm}
                 </option>
               ))}
             </select>
@@ -612,6 +617,14 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
 
           <div className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="font-mono tabular-nums">{activePatient.noRm}</span>
+            {formatPatientBinLabel(activePatient) && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-medium text-teal-800 dark:text-teal-300">
+                  {formatPatientBinLabel(activePatient)}
+                </span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span>{activePatient.gender === 'L' ? 'Laki-laki' : 'Perempuan'}</span>
             <span aria-hidden="true">·</span>
@@ -1205,8 +1218,8 @@ export const ExaminationWorkspace: React.FC<ExaminationWorkspaceProps> = ({
                     >
                       <MapPin className="w-3.5 h-3.5" />
                       {showBodyDiagram
-                        ? 'Tutup Peta Tubuh'
-                        : `Tandai Wilayah Tubuh (${bodyMarkers.length})`}
+                        ? `Sembunyikan Bagan Tubuh (${bodyMarkers.length})`
+                        : `Buka Bagan Tubuh (${bodyMarkers.length})`}
                     </button>
 
                     <label className="vista-aero-button px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer">

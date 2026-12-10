@@ -23,6 +23,10 @@ import {
 } from 'lucide-react';
 import { apiFetch, getAuthToken } from '../lib/api.ts';
 import {
+  formatPatientBinLabel,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
+import {
   COMMON_KEUR_PURPOSES,
   COMMON_REFERRAL_HOSPITALS,
 } from '../modules/registry.ts';
@@ -1383,7 +1387,7 @@ export const LettersScreeningView: React.FC<LettersScreeningViewProps> = ({
                 >
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.noRm} — {p.fullName}
+                      {p.noRm} — {formatPatientFullWithBin(p)}
                     </option>
                   ))}
                 </select>
@@ -2834,6 +2838,17 @@ export const LettersScreeningView: React.FC<LettersScreeningViewProps> = ({
                       <td className="py-1 w-44">Nama Lengkap Pasien</td>
                       <td>
                         : <strong>{renderBlankOrValue(printLetter.patientName)}</strong>
+                        {printLetter.patientName !== BLANK_MARKER && (() => {
+                          const linkedPat = patients.find(
+                            (p) =>
+                              (printLetter.noRm && p.noRm === printLetter.noRm) ||
+                              p.fullName.toLowerCase() === printLetter.patientName.toLowerCase()
+                          );
+                          const binText = linkedPat ? formatPatientBinLabel(linkedPat) : '';
+                          return binText ? (
+                            <span className="text-slate-700"> ({binText})</span>
+                          ) : null;
+                        })()}
                       </td>
                     </tr>
                     <tr>

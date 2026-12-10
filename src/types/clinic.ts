@@ -126,6 +126,7 @@ export interface Patient {
   nik: string;
   ihsNumber?: string;
   fullName: string;
+  parentName?: string;
   birthDate: string;
   gender: 'L' | 'P';
   phone: string;
@@ -173,7 +174,15 @@ export interface ExamPhotoAttachment {
   capturedAt: string;
 }
 
-export type BodyFindingType = 'nyeri' | 'luka' | 'bengkak' | 'ruam' | 'fraktur' | 'lainnya';
+export type BodyFindingType =
+  | 'nyeri'
+  | 'kgb'
+  | 'massa'
+  | 'luka'
+  | 'bengkak'
+  | 'ruam'
+  | 'fraktur'
+  | 'lainnya';
 
 export interface BodyRegionMarker {
   id: string;

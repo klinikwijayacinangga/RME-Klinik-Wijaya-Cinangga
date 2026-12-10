@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Bluetooth,
   CheckCircle2,
   FlaskConical,
   Pill,
@@ -11,6 +12,17 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import {
+  DEFAULT_CLINIC_LOGO_URL,
+  formatPatientBinLabel,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
+import {
+  getThermalPaperWidth,
+  printInvoiceBluetooth,
+  setThermalPaperWidth,
+  type ThermalPaperWidth,
+} from '../lib/bluetoothPrint.ts';
 import type {
   BillingInvoice,
   ClinicSettings,
@@ -51,8 +63,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'belum_lunas' | 'lunas'>('all');
   const [showModal, setShowModal] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<BillingInvoice | null>(null);
+  const [printPaper, setPrintPaper] = useState<'a4' | ThermalPaperWidth>('a4');
+  const [btPrinting, setBtPrinting] = useState(false);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const patientById = useMemo(
+    () => new Map(patients.map((p) => [p.id, p])),
+    [patients]
+  );
 
   // New invoice form state
   const [selectedPatientId, setSelectedPatientId] = useState(patients[0]?.id || '');
@@ -103,13 +122,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
     return invoices.filter((inv) => {
       if (statusFilter !== 'all' && inv.status !== statusFilter) return false;
       if (!q) return true;
+      const linked = patientById.get(inv.patientId);
       return (
         inv.noKwitansi.toLowerCase().includes(q) ||
         inv.patientName.toLowerCase().includes(q) ||
+        (linked?.parentName || '').toLowerCase().includes(q) ||
         inv.noRm.toLowerCase().includes(q)
       );
     });
-  }, [invoices, search, statusFilter]);
+  }, [invoices, search, statusFilter, patientById]);
 
   const grossTotal = useMemo(
     () => items.reduce((sum, item) => sum + item.qty * item.hargaSatuan, 0),
@@ -262,6 +283,25 @@ export const BillingView: React.FC<BillingViewProps> = ({
     }
   };
 
+  const handlePrintInvoiceBluetooth = async (inv: BillingInvoice) => {
+    setBtPrinting(true);
+    try {
+      const linked = patientById.get(inv.patientId);
+      const width: ThermalPaperWidth =
+        printPaper === '80' || printPaper === '58' ? printPaper : getThermalPaperWidth();
+      setThermalPaperWidth(width);
+      await printInvoiceBluetooth(inv, settings, linked);
+      setFeedback({ type: 'ok', text: `Kwitansi ${inv.noKwitansi} terkirim ke printer Bluetooth.` });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal mencetak lewat printer Bluetooth.',
+      });
+    } finally {
+      setBtPrinting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* KPI Kasir */}
@@ -368,7 +408,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   </td>
                   <td className="py-3 px-4">
                     <div className="font-semibold text-slate-900 dark:text-white">
-                      {inv.patientName}
+                      {(() => {
+                        const linked = patientById.get(inv.patientId);
+                        return linked ? formatPatientFullWithBin(linked, inv.patientName) : inv.patientName;
+                      })()}
                     </div>
                     <div className="text-slate-500 dark:text-slate-400">
                       <span className="font-mono">{inv.noRm}</span> · {inv.penjamin} ·{' '}
@@ -456,7 +499,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   >
                     {patients.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.noRm} — {p.fullName}
+                        {p.noRm} — {formatPatientFullWithBin(p)}
                       </option>
                     ))}
                   </select>
@@ -677,21 +720,49 @@ export const BillingView: React.FC<BillingViewProps> = ({
       )}
 
       {/* Modal Cetak Kwitansi Kasir */}
-      {printInvoice && (
+      {printInvoice && (() => {
+        const linkedPatient = patientById.get(printInvoice.patientId);
+        const binLabel = linkedPatient ? formatPatientBinLabel(linkedPatient) : '';
+        return (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print-modal-backdrop">
           <div className="w-full max-w-xl vista-window-frame rounded-xl overflow-hidden max-h-[92vh] flex flex-col print-sheet-container">
-            <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between no-print">
+            <div className="vista-titlebar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 no-print">
               <span className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                 Pratinjau Kwitansi Resmi
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Ukuran Kertas Kwitansi"
+                  value={printPaper}
+                  onChange={(e) => {
+                    const val = e.target.value as 'a4' | ThermalPaperWidth;
+                    setPrintPaper(val);
+                    if (val === '58' || val === '80') {
+                      setThermalPaperWidth(val);
+                    }
+                  }}
+                  className="px-2 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="a4">Kertas A4 / Biasa</option>
+                  <option value="58">Thermal 58mm</option>
+                  <option value="80">Thermal 80mm</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="vista-primary-button px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="vista-aero-button px-2.5 py-1.5 rounded-md text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  Cetak Kwitansi
+                  Printer Biasa
+                </button>
+                <button
+                  type="button"
+                  disabled={btPrinting}
+                  onClick={() => void handlePrintInvoiceBluetooth(printInvoice)}
+                  className="vista-primary-button px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                >
+                  <Bluetooth className="w-3.5 h-3.5" />
+                  {btPrinting ? 'Mencetak...' : 'Bluetooth'}
                 </button>
                 <button
                   type="button"
@@ -703,16 +774,31 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </div>
             </div>
 
-            <div className="p-7 bg-white text-slate-900 overflow-y-auto space-y-4 text-xs print-sheet">
-              <div className="border-b-2 border-slate-800 pb-3 flex items-start justify-between">
-                <div>
-                  <h2 className="font-display text-base font-bold uppercase">
-                    {settings.clinicName}
-                  </h2>
-                  <p>{settings.clinicAddress}, {settings.city}</p>
-                  <p>Telp {settings.phone}</p>
+            <div
+              className={`p-7 bg-white text-slate-900 overflow-y-auto space-y-4 text-xs print-sheet ${
+                printPaper === '58'
+                  ? 'print-thermal-58 max-w-[270px] mx-auto p-3'
+                  : printPaper === '80'
+                    ? 'print-thermal-80 max-w-[340px] mx-auto p-4'
+                    : ''
+              }`}
+            >
+              <div className="border-b-2 border-slate-800 pb-3 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <img
+                    src={settings.clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+                    alt="Logo Klinik"
+                    className="w-11 h-11 object-contain rounded shrink-0"
+                  />
+                  <div>
+                    <h2 className="font-display text-base font-bold uppercase">
+                      {settings.clinicName}
+                    </h2>
+                    <p>{settings.clinicAddress}, {settings.city}</p>
+                    <p>Telp {settings.phone}</p>
+                  </div>
                 </div>
-                <div className="text-right font-mono">
+                <div className="text-right font-mono shrink-0">
                   <div className="font-bold text-sm">KWITANSI PEMBAYARAN</div>
                   <div>{printInvoice.noKwitansi}</div>
                   <div>{printInvoice.status === 'lunas' ? 'LUNAS' : 'BELUM LUNAS'}</div>
@@ -720,7 +806,10 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-1.5">
-                <div>Telah Diterima Dari: <strong>{printInvoice.patientName}</strong></div>
+                <div>
+                  Telah Diterima Dari: <strong>{printInvoice.patientName}</strong>
+                  {binLabel ? <span className="text-slate-600"> ({binLabel})</span> : null}
+                </div>
                 <div>No. RM: <strong className="font-mono">{printInvoice.noRm}</strong></div>
                 <div>Penjamin: <strong>{printInvoice.penjamin}</strong></div>
                 <div>Metode Bayar: <strong>{printInvoice.metodeBayar}</strong></div>
@@ -782,7 +871,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

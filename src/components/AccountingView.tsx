@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import { DEFAULT_CLINIC_LOGO_URL } from '../lib/patientFormat.ts';
 import type {
   AccountingCategory,
   AccountingEntry,
@@ -854,11 +855,18 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
 
       {/* Printable Financial Summary Sheet */}
       <div className="hidden print:block print-sheet text-slate-900 text-xs space-y-4">
-        <div className="border-b-2 border-slate-900 pb-3">
-          <div className="text-base font-bold uppercase">{settings.clinicName}</div>
-          <div>{settings.clinicAddress}, {settings.city} · Telp {settings.phone}</div>
-          <div className="font-semibold mt-1">
-            LAPORAN KEUANGAN, PENGGAJIAN &amp; PAJAK — PERIODE {monthFilter || 'SEMUA'}
+        <div className="border-b-2 border-slate-900 pb-3 flex items-center gap-3">
+          <img
+            src={settings.clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+            alt="Logo Klinik"
+            className="w-12 h-12 object-contain rounded shrink-0"
+          />
+          <div>
+            <div className="text-base font-bold uppercase">{settings.clinicName}</div>
+            <div>{settings.clinicAddress}, {settings.city} · Telp {settings.phone}</div>
+            <div className="font-semibold mt-1">
+              LAPORAN KEUANGAN, PENGGAJIAN &amp; PAJAK — PERIODE {monthFilter || 'SEMUA'}
+            </div>
           </div>
         </div>
         <div className="grid grid-cols-4 gap-3 font-mono tabular-nums border p-3">

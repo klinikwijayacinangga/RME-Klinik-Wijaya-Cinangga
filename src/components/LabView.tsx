@@ -8,6 +8,11 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import {
+  DEFAULT_CLINIC_LOGO_URL,
+  formatPatientBinLabel,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
 import type {
   ClinicSettings,
   LabCategory,
@@ -106,6 +111,10 @@ export const LabView: React.FC<LabViewProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const activeCatalog = useMemo(() => labCatalog.filter((c) => c.aktif), [labCatalog]);
+  const patientById = useMemo(
+    () => new Map(patients.map((p) => [p.id, p])),
+    [patients]
+  );
 
   const filteredCatalog = useMemo(() => {
     const q = testSearch.trim().toLowerCase();
@@ -493,7 +502,7 @@ export const LabView: React.FC<LabViewProps> = ({
                       >
                         {patients.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.noRm} — {p.fullName}
+                            {p.noRm} — {formatPatientFullWithBin(p)}
                           </option>
                         ))}
                       </select>
@@ -702,22 +711,36 @@ export const LabView: React.FC<LabViewProps> = ({
             </div>
 
             <div className="p-8 bg-white text-slate-900 overflow-y-auto space-y-5 text-xs print-sheet">
-              <div className="border-b-2 border-slate-800 pb-3 flex items-start justify-between">
-                <div>
-                  <h2 className="font-display text-lg font-bold uppercase tracking-wide">
-                    {settings.clinicName}
-                  </h2>
-                  <p>{settings.clinicAddress}, {settings.city}</p>
-                  <p>Telp {settings.phone} · Kode Faskes {settings.kodeFaskes}</p>
+              <div className="border-b-2 border-slate-800 pb-3 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <img
+                    src={settings.clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+                    alt="Logo Klinik"
+                    className="w-12 h-12 object-contain rounded shrink-0"
+                  />
+                  <div>
+                    <h2 className="font-display text-lg font-bold uppercase tracking-wide">
+                      {settings.clinicName}
+                    </h2>
+                    <p>{settings.clinicAddress}, {settings.city}</p>
+                    <p>Telp {settings.phone} · Kode Faskes {settings.kodeFaskes}</p>
+                  </div>
                 </div>
-                <div className="text-right font-mono">
+                <div className="text-right font-mono shrink-0">
                   <div className="font-bold text-sm">HASIL LABORATORIUM</div>
                   <div>No. {printOrder.noLab}</div>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div>Nama Pasien: <strong>{printOrder.patientName}</strong></div>
+                <div>
+                  Nama Pasien: <strong>{printOrder.patientName}</strong>
+                  {(() => {
+                    const linked = patientById.get(printOrder.patientId);
+                    const bin = linked ? formatPatientBinLabel(linked) : '';
+                    return bin ? <span className="text-slate-600"> ({bin})</span> : null;
+                  })()}
+                </div>
                 <div>No. Rekam Medis: <strong className="font-mono">{printOrder.noRm}</strong></div>
                 <div>Pemeriksaan: <strong>{printOrder.panelName}</strong></div>
                 <div>

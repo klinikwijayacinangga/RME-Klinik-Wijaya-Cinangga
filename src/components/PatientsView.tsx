@@ -23,6 +23,15 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import {
+  printMedicalRecordSummaryBluetooth,
+  type ThermalPaperWidth,
+} from '../lib/bluetoothPrint.ts';
+import {
+  DEFAULT_CLINIC_LOGO_URL,
+  formatPatientBinLabel,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
 import { BodyRegionDiagram } from './BodyRegionDiagram.tsx';
 import {
   downloadMedicalRecordsTemplateXlsx,
@@ -38,6 +47,7 @@ import {
 import { CLINIC_POLIS, COMMON_ICD10 } from '../modules/registry.ts';
 import type {
   ClinicAccount,
+  ClinicSettings,
   MedicalRecord,
   Patient,
   QueueEntry,
@@ -48,7 +58,9 @@ interface PatientsViewProps {
   patients: Patient[];
   records: MedicalRecord[];
   currentUser: ClinicAccount;
+  settings?: ClinicSettings;
   onPatientCreated: (patient: Patient) => void;
+  onPatientUpdated?: (patient: Patient) => void;
   onPatientsImported?: (patients: Patient[]) => void;
   onRecordsImported?: (records: MedicalRecord[], patients?: Patient[]) => void;
   onOpenExam: (patientId: string) => void;
@@ -88,7 +100,9 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   patients,
   records,
   currentUser,
+  settings,
   onPatientCreated,
+  onPatientUpdated,
   onPatientsImported,
   onRecordsImported,
   onOpenExam,
@@ -116,6 +130,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState('');
+  const [parentName, setParentName] = useState('');
   const [nik, setNik] = useState('');
   const [ihsNumber, setIhsNumber] = useState('');
   const [birthDate, setBirthDate] = useState('1990-01-01');
@@ -127,6 +142,26 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   const [chronicText, setChronicText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  // Edit data pasien (termasuk Bin / Nama Orang Tua)
+  const [editPatientTarget, setEditPatientTarget] = useState<Patient | null>(null);
+  const [epFullName, setEpFullName] = useState('');
+  const [epParentName, setEpParentName] = useState('');
+  const [epNik, setEpNik] = useState('');
+  const [epIhsNumber, setEpIhsNumber] = useState('');
+  const [epBirthDate, setEpBirthDate] = useState('1990-01-01');
+  const [epGender, setEpGender] = useState<'L' | 'P'>('L');
+  const [epPhone, setEpPhone] = useState('');
+  const [epAddress, setEpAddress] = useState('');
+  const [epBloodType, setEpBloodType] = useState('O');
+  const [epAllergiesText, setEpAllergiesText] = useState('');
+  const [epChronicText, setEpChronicText] = useState('');
+  const [epSaving, setEpSaving] = useState(false);
+  const [epError, setEpError] = useState('');
+
+  const [btPrintBusy, setBtPrintBusy] = useState(false);
+  const [btPrintMsg, setBtPrintMsg] = useState<string | null>(null);
+  const [rmPrintMode, setRmPrintMode] = useState<'a4' | ThermalPaperWidth>('a4');
 
   // Hapus pasien (server_admin)
   const [deletePatientTarget, setDeletePatientTarget] = useState<Patient | null>(null);
@@ -224,6 +259,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
       : patients.filter(
           (p) =>
             p.fullName.toLowerCase().includes(q) ||
+            (p.parentName || '').toLowerCase().includes(q) ||
             p.noRm.toLowerCase().includes(q) ||
             p.nik.includes(q) ||
             p.phone.includes(q) ||
@@ -295,6 +331,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
       const pat = patientById.get(r.patientId);
       const haystack = [
         pat?.fullName || '',
+        pat?.parentName || '',
         pat?.noRm || '',
         pat?.nik || '',
         r.icd10Code,
@@ -373,6 +410,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
       .filter(
         (p) =>
           p.fullName.toLowerCase().includes(q) ||
+          (p.parentName || '').toLowerCase().includes(q) ||
           p.noRm.toLowerCase().includes(q) ||
           p.nik.includes(q)
       )
@@ -657,6 +695,64 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
     }
   };
 
+  const openEditPatientModal = (pat: Patient) => {
+    setEditPatientTarget(pat);
+    setEpFullName(pat.fullName);
+    setEpParentName(pat.parentName || '');
+    setEpNik(pat.nik || '');
+    setEpIhsNumber(pat.ihsNumber || '');
+    setEpBirthDate(pat.birthDate || '1990-01-01');
+    setEpGender(pat.gender);
+    setEpPhone(pat.phone || '');
+    setEpAddress(pat.address || '');
+    setEpBloodType(pat.bloodType || '-');
+    setEpAllergiesText((pat.allergies || []).join(', '));
+    setEpChronicText((pat.chronicConditions || []).join(', '));
+    setEpError('');
+  };
+
+  const handleSaveEditPatient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editPatientTarget) return;
+    setEpSaving(true);
+    setEpError('');
+    try {
+      const updated = await apiFetch<Patient>(`/api/patients/${editPatientTarget.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          fullName: epFullName,
+          parentName: epParentName,
+          nik: epNik,
+          ihsNumber: epIhsNumber || undefined,
+          birthDate: epBirthDate,
+          gender: epGender,
+          phone: epPhone,
+          address: epAddress,
+          bloodType: epBloodType,
+          allergies: epAllergiesText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+          chronicConditions: epChronicText
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        }),
+      });
+      if (onPatientUpdated) {
+        onPatientUpdated(updated);
+      } else {
+        onPatientsImported?.(patients.map((p) => (p.id === updated.id ? updated : p)));
+      }
+      setEditPatientTarget(null);
+      setQueueNotice(`Data pasien ${formatPatientFullWithBin(updated)} berhasil diperbarui.`);
+    } catch (err) {
+      setEpError(err instanceof Error ? err.message : 'Gagal memperbarui data pasien.');
+    } finally {
+      setEpSaving(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -666,6 +762,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
         method: 'POST',
         body: JSON.stringify({
           fullName,
+          parentName: parentName.trim() || undefined,
           nik,
           ihsNumber: ihsNumber || undefined,
           birthDate,
@@ -686,6 +783,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
       onPatientCreated(created);
       setShowAdd(false);
       setFullName('');
+      setParentName('');
       setNik('');
       setIhsNumber('');
       setPhone('');
@@ -954,7 +1052,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Cari pasien lama: Nama, No. RM, NIK, No. HP, atau IHS..."
+                placeholder="Cari pasien: Nama, Bin/Nama Ortu, No. RM, NIK, No. HP, atau IHS..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
@@ -1040,6 +1138,11 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                           <td className="py-3 px-4">
                             <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                               {p.fullName}
+                              {p.parentName && (
+                                <span className="ml-1.5 text-xs font-normal text-teal-700 dark:text-teal-400">
+                                  ({formatPatientBinLabel(p)})
+                                </span>
+                              )}
                             </div>
                             <div className="text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                               NIK {p.nik || '-'} · {p.gender === 'L' ? 'L' : 'P'} · {p.birthDate}
@@ -1080,6 +1183,15 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
+                                onClick={() => openEditPatientModal(p)}
+                                title="Edit Biodata & Bin / Nama Orang Tua"
+                                className="vista-aero-button px-2 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => {
                                   setQueuePatient(p);
                                   setQueuePoli(CLINIC_POLIS[0]);
@@ -1088,7 +1200,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                                 className="vista-primary-button px-2.5 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                               >
                                 <ClipboardPlus className="w-3.5 h-3.5" />
-                                Daftarkan Antrean
+                                Antrean
                               </button>
                               <button
                                 type="button"
@@ -1096,7 +1208,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                                 className="vista-aero-button px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                               >
                                 <Stethoscope className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                                Buka EMR
+                                EMR
                               </button>
                               {canDeletePatients && (
                                 <button
@@ -1174,7 +1286,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                               className="w-full text-left px-2 py-1.5 rounded hover:bg-teal-50 dark:hover:bg-teal-950/40 flex items-center justify-between gap-2 cursor-pointer"
                             >
                               <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                                {p.fullName}
+                                {formatPatientFullWithBin(p)}
                               </span>
                               <span className="font-mono text-[11px] text-teal-700 dark:text-teal-400 shrink-0">
                                 {p.noRm}
@@ -1635,6 +1747,11 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                           <td className="py-2.5 px-3">
                             <div className="font-semibold text-slate-900 dark:text-slate-100">
                               {pat?.fullName || rec.patientId}
+                              {pat?.parentName && (
+                                <span className="ml-1 text-[11px] font-normal text-teal-700 dark:text-teal-400">
+                                  ({formatPatientBinLabel(pat)})
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
                               S: {rec.subjective}
@@ -1737,34 +1854,103 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
       {detailRecord && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-2xl vista-window-frame rounded-xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between no-print">
-              <span className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                Detail Rekam Medis · {detailPatient?.fullName || detailRecord.patientId}
+            <div className="vista-titlebar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 no-print">
+              <span className="font-display text-sm font-semibold text-slate-900 dark:text-white truncate">
+                Detail Rekam Medis · {formatPatientFullWithBin(detailPatient, detailRecord.patientId)}
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <select
+                  aria-label="Ukuran Kertas Cetak RM"
+                  value={rmPrintMode}
+                  onChange={(e) => setRmPrintMode(e.target.value as 'a4' | ThermalPaperWidth)}
+                  className="px-2 py-1 rounded text-[11px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                >
+                  <option value="a4">Kertas A4</option>
+                  <option value="58">Thermal 58mm</option>
+                  <option value="80">Thermal 80mm</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => window.print()}
                   className="vista-aero-button px-2.5 py-1 rounded text-xs font-medium text-slate-800 dark:text-slate-100 inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  Cetak
+                  Printer Biasa
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDetailRecord(null)}
+                  disabled={btPrintBusy}
+                  onClick={async () => {
+                    if (!settings) return;
+                    setBtPrintBusy(true);
+                    setBtPrintMsg(null);
+                    try {
+                      await printMedicalRecordSummaryBluetooth(detailRecord, detailPatient, settings);
+                      setBtPrintMsg('Ringkasan RM terkirim ke printer Bluetooth.');
+                    } catch (err) {
+                      setBtPrintMsg(err instanceof Error ? err.message : 'Gagal mencetak ke printer Bluetooth.');
+                    } finally {
+                      setBtPrintBusy(false);
+                    }
+                  }}
+                  className="vista-primary-button px-2.5 py-1 rounded text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  {btPrintBusy ? 'Mencetak...' : 'Bluetooth'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDetailRecord(null);
+                    setBtPrintMsg(null);
+                  }}
                   className="p-1 rounded hover:bg-white/40 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <div className="p-5 bg-white dark:bg-slate-900 overflow-y-auto space-y-3.5 text-xs">
+            {btPrintMsg && (
+              <div className="px-4 py-2 bg-teal-50 dark:bg-teal-950/50 border-b border-teal-200 dark:border-teal-800 text-[11px] text-teal-800 dark:text-teal-300 no-print">
+                {btPrintMsg}
+              </div>
+            )}
+            <div
+              className={`p-5 bg-white dark:bg-slate-900 overflow-y-auto space-y-3.5 text-xs print-sheet ${
+                rmPrintMode === '58'
+                  ? 'print-thermal-58'
+                  : rmPrintMode === '80'
+                    ? 'print-thermal-80'
+                    : ''
+              }`}
+            >
+              {settings && (
+                <div className="border-b-2 border-slate-800 dark:border-slate-700 pb-2.5 flex items-center gap-3">
+                  <img
+                    src={settings.clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+                    alt={settings.clinicName}
+                    className="w-12 h-12 rounded object-contain border border-slate-200 bg-white shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-display text-sm font-bold uppercase text-slate-900 dark:text-white">
+                      {settings.clinicName}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {settings.clinicAddress}, {settings.city} · Telp {settings.phone}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                    <div className="font-bold">RINGKASAN REKAM MEDIS</div>
+                    <div>{detailPatient?.noRm || '-'}</div>
+                  </div>
+                </div>
+              )}
+
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums">
                 <div>
-                  <div className="text-[11px] text-slate-500">Pasien / No. RM</div>
+                  <div className="text-[11px] text-slate-500">Pasien / Bin / No. RM</div>
                   <div className="font-sans font-semibold text-slate-900 dark:text-white">
-                    {detailPatient?.fullName || '-'} ({detailPatient?.noRm || '-'})
+                    {formatPatientFullWithBin(detailPatient, detailRecord.patientId)} ({detailPatient?.noRm || '-'})
                   </div>
                 </div>
                 <div>
@@ -2399,7 +2585,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Nama Lengkap
@@ -2409,6 +2595,18 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Bin / Binti (Nama Orang Tua)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: H. Mulyono"
+                    value={parentName}
+                    onChange={(e) => setParentName(e.target.value)}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                   />
                 </div>
@@ -2576,7 +2774,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
             >
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
                 <div className="font-semibold text-sm text-slate-900 dark:text-white">
-                  {queuePatient.fullName}
+                  {formatPatientFullWithBin(queuePatient)}
                 </div>
                 <div className="font-mono text-slate-600 dark:text-slate-300 mt-0.5">
                   {queuePatient.noRm} · NIK {queuePatient.nik || '-'} · HP{' '}
@@ -2660,7 +2858,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                     Format Kolom Excel Pasien
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Kolom yang didukung: No RM, Nama Lengkap (wajib), NIK, Tgl Lahir, Gender (L/P), No HP, Alamat, Gol Darah, Alergi, Penyakit Kronis, No IHS.
+                    Kolom yang didukung: No RM, Nama Lengkap (wajib), Bin / Nama Orang Tua, NIK, Tgl Lahir, Gender (L/P), No HP, Alamat, Gol Darah, Alergi, Penyakit Kronis, No IHS.
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -2748,6 +2946,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                         <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
                           <th className="py-1.5 px-2.5">No. RM</th>
                           <th className="py-1.5 px-2.5">Nama Lengkap</th>
+                          <th className="py-1.5 px-2.5">Bin / Orang Tua</th>
                           <th className="py-1.5 px-2.5">NIK</th>
                           <th className="py-1.5 px-2.5">Tgl Lahir</th>
                           <th className="py-1.5 px-2.5">L/P</th>
@@ -2763,6 +2962,9 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                             </td>
                             <td className="py-1.5 px-2.5 font-semibold text-slate-900 dark:text-white">
                               {r.fullName}
+                            </td>
+                            <td className="py-1.5 px-2.5 text-slate-600 dark:text-slate-300">
+                              {r.parentName || '-'}
                             </td>
                             <td className="py-1.5 px-2.5 font-mono">{r.nik || '-'}</td>
                             <td className="py-1.5 px-2.5 font-mono">{r.birthDate}</td>
@@ -2969,6 +3171,193 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Biodata Pasien & Bin / Nama Orang Tua */}
+      {editPatientTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-xl vista-window-frame rounded-xl overflow-hidden">
+            <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between">
+              <span className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+                Edit Data Pasien · {editPatientTarget.noRm}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditPatientTarget(null)}
+                className="p-1 rounded hover:bg-white/40 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditPatient} className="p-5 bg-white dark:bg-slate-900 space-y-3.5">
+              {epError && (
+                <div className="p-2.5 rounded-md bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300">
+                  {epError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={epFullName}
+                    onChange={(e) => setEpFullName(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Bin / Binti (Nama Orang Tua)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: H. Mulyono"
+                    value={epParentName}
+                    onChange={(e) => setEpParentName(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    NIK (16 Digit)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={16}
+                    value={epNik}
+                    onChange={(e) => setEpNik(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Tgl Lahir
+                  </label>
+                  <input
+                    type="date"
+                    value={epBirthDate}
+                    onChange={(e) => setEpBirthDate(e.target.value)}
+                    className="w-full px-2.5 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Gender
+                  </label>
+                  <select
+                    value={epGender}
+                    onChange={(e) => setEpGender(e.target.value as 'L' | 'P')}
+                    className="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="L">Laki-laki</option>
+                    <option value="P">Perempuan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Gol. Darah
+                  </label>
+                  <select
+                    value={epBloodType}
+                    onChange={(e) => setEpBloodType(e.target.value)}
+                    className="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  >
+                    {['A', 'B', 'AB', 'O', '-'].map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    No. HP
+                  </label>
+                  <input
+                    type="tel"
+                    value={epPhone}
+                    onChange={(e) => setEpPhone(e.target.value)}
+                    className="w-full px-2.5 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    No. IHS SATUSEHAT
+                  </label>
+                  <input
+                    type="text"
+                    value={epIhsNumber}
+                    onChange={(e) => setEpIhsNumber(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Alamat Domisili
+                  </label>
+                  <input
+                    type="text"
+                    value={epAddress}
+                    onChange={(e) => setEpAddress(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Riwayat Alergi (pisahkan koma)
+                  </label>
+                  <input
+                    type="text"
+                    value={epAllergiesText}
+                    onChange={(e) => setEpAllergiesText(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Penyakit Kronis (pisahkan koma)
+                  </label>
+                  <input
+                    type="text"
+                    value={epChronicText}
+                    onChange={(e) => setEpChronicText(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditPatientTarget(null)}
+                  className="vista-aero-button px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={epSaving}
+                  className="vista-primary-button px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {epSaving ? 'Menyimpan...' : 'Simpan Perubahan Pasien'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

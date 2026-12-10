@@ -606,6 +606,8 @@ function sanitizeExamPhotos(raw: unknown): ExamPhotoAttachment[] {
 
 const ALLOWED_BODY_FINDINGS = new Set<BodyFindingType>([
   'nyeri',
+  'kgb',
+  'massa',
   'luka',
   'bengkak',
   'ruam',
@@ -1391,6 +1393,7 @@ async function startServer() {
       nik: (body.nik || '').trim(),
       ihsNumber: body.ihsNumber?.trim() || undefined,
       fullName: body.fullName.trim(),
+      parentName: typeof body.parentName === 'string' && body.parentName.trim() ? body.parentName.trim() : undefined,
       birthDate: body.birthDate || '1990-01-01',
       gender: body.gender === 'P' ? 'P' : 'L',
       phone: (body.phone || '').trim(),
@@ -1416,11 +1419,18 @@ async function startServer() {
       return;
     }
     const body = req.body as Partial<Patient>;
+    const existing = db.patients[idx];
+    const nextParentName =
+      body.parentName !== undefined
+        ? (typeof body.parentName === 'string' && body.parentName.trim() ? body.parentName.trim() : undefined)
+        : existing.parentName;
     const updated: Patient = {
-      ...db.patients[idx],
+      ...existing,
       ...body,
-      id: db.patients[idx].id,
-      noRm: db.patients[idx].noRm,
+      fullName: typeof body.fullName === 'string' && body.fullName.trim() ? body.fullName.trim() : existing.fullName,
+      parentName: nextParentName,
+      id: existing.id,
+      noRm: existing.noRm,
     };
     db.patients[idx] = updated;
     saveDatabase(db);
@@ -1487,6 +1497,7 @@ async function startServer() {
 
       const rawNoRm = typeof raw.noRm === 'string' ? raw.noRm.trim() : '';
       const rawNik = typeof raw.nik === 'string' ? raw.nik.trim() : '';
+      const rawParentName = typeof raw.parentName === 'string' ? raw.parentName.trim() : '';
       const rawBirthDate =
         typeof raw.birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.birthDate.trim())
           ? raw.birthDate.trim()
@@ -1519,6 +1530,7 @@ async function startServer() {
           db.patients[matchIdx] = {
             ...existing,
             fullName,
+            parentName: rawParentName || existing.parentName,
             nik: rawNik || existing.nik,
             ihsNumber: ihsNumber ?? existing.ihsNumber,
             birthDate:
@@ -1553,6 +1565,7 @@ async function startServer() {
         nik: rawNik,
         ihsNumber,
         fullName,
+        parentName: rawParentName || undefined,
         birthDate: rawBirthDate,
         gender,
         phone,
@@ -1584,6 +1597,7 @@ async function startServer() {
     const body = req.body as {
       patientId?: string;
       patientName?: string;
+      parentName?: string;
       nik?: string;
       phone?: string;
       poli?: string;
@@ -1602,6 +1616,7 @@ async function startServer() {
         noRm: `KW-${new Date().getFullYear()}-${String(nextRmNum).padStart(4, '0')}`,
         nik: (body.nik || '').trim(),
         fullName: body.patientName.trim(),
+        parentName: body.parentName?.trim() || undefined,
         birthDate: '1990-01-01',
         gender: 'L',
         phone: (body.phone || '').trim(),
@@ -1870,6 +1885,7 @@ async function startServer() {
         visitDate?: string;
         noRm?: string;
         patientName?: string;
+        parentName?: string;
         nik?: string;
         birthDate?: string;
         gender?: 'L' | 'P';
@@ -1916,6 +1932,7 @@ async function startServer() {
     for (let i = 0; i < rows.length; i += 1) {
       const raw = rows[i];
       const rawName = typeof raw?.patientName === 'string' ? raw.patientName.trim() : '';
+      const rawParentName = typeof raw?.parentName === 'string' ? raw.parentName.trim() : '';
       const rawNoRm = typeof raw?.noRm === 'string' ? raw.noRm.trim() : '';
       const rawNik = typeof raw?.nik === 'string' ? raw.nik.trim() : '';
 
@@ -1928,7 +1945,9 @@ async function startServer() {
         (p) =>
           (rawNoRm && p.noRm.trim().toLowerCase() === rawNoRm.toLowerCase()) ||
           (rawNik && rawNik.length >= 8 && p.nik.trim() === rawNik) ||
-          (rawName && p.fullName.trim().toLowerCase() === rawName.toLowerCase())
+          (rawName &&
+            p.fullName.trim().toLowerCase() === rawName.toLowerCase() &&
+            (!rawParentName || (p.parentName || '').trim().toLowerCase() === rawParentName.toLowerCase()))
       );
 
       if (!patient) {
@@ -1944,6 +1963,7 @@ async function startServer() {
           noRm: newNoRm,
           nik: rawNik,
           fullName: rawName || `Pasien ${newNoRm}`,
+          parentName: rawParentName || undefined,
           birthDate:
             typeof raw.birthDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.birthDate.trim())
               ? raw.birthDate.trim()
@@ -1958,6 +1978,8 @@ async function startServer() {
         };
         db.patients.unshift(patient);
         createdPatientsCount += 1;
+      } else if (rawParentName && !patient.parentName) {
+        patient.parentName = rawParentName;
       }
 
       const visitDate =

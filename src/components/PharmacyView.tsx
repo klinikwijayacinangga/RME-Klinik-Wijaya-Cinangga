@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Bluetooth,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -17,6 +18,16 @@ import {
   X,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import {
+  DEFAULT_CLINIC_LOGO_URL,
+  formatPatientFullWithBin,
+} from '../lib/patientFormat.ts';
+import {
+  getThermalPaperWidth,
+  printPharmacySaleBluetooth,
+  setThermalPaperWidth,
+  type ThermalPaperWidth,
+} from '../lib/bluetoothPrint.ts';
 import {
   downloadInventoryExcel,
   mapRowsToInventory,
@@ -81,6 +92,8 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
   const [saleNote, setSaleNote] = useState('');
   const [submittingSale, setSubmittingSale] = useState(false);
   const [receiptSale, setReceiptSale] = useState<DirectPharmacySale | null>(null);
+  const [receiptPaper, setReceiptPaper] = useState<'a4' | ThermalPaperWidth>(() => getThermalPaperWidth());
+  const [btPrinting, setBtPrinting] = useState(false);
 
   // Add new drug / BMHP modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -171,6 +184,7 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
       const p = patientMap.get(rec.patientId);
       return (
         (p?.fullName || '').toLowerCase().includes(q) ||
+        (p?.parentName || '').toLowerCase().includes(q) ||
         (p?.noRm || '').toLowerCase().includes(q) ||
         rec.doctorName.toLowerCase().includes(q) ||
         rec.prescriptions.some((rx) => rx.drugName.toLowerCase().includes(q))
@@ -213,8 +227,25 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
     setLinkedPatientId(pid);
     const p = patientMap.get(pid);
     if (p) {
-      setBuyerName(p.fullName);
+      setBuyerName(formatPatientFullWithBin(p));
       setBuyerPhone(p.phone || '');
+    }
+  };
+
+  const handlePrintSaleBluetooth = async (sale: DirectPharmacySale) => {
+    setBtPrinting(true);
+    try {
+      const width: ThermalPaperWidth = receiptPaper === '80' ? '80' : '58';
+      setThermalPaperWidth(width);
+      await printPharmacySaleBluetooth(sale, settings);
+      setFeedback({ type: 'ok', text: `Struk ${sale.noStruk} terkirim ke printer Bluetooth.` });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal mencetak lewat printer Bluetooth.',
+      });
+    } finally {
+      setBtPrinting(false);
     }
   };
 
@@ -729,7 +760,7 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
                       <option value="">-- Pembeli Umum / Tanpa Rekam Medis --</option>
                       {patients.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.noRm} — {p.fullName}
+                          {p.noRm} — {formatPatientFullWithBin(p)}
                         </option>
                       ))}
                     </select>
@@ -975,7 +1006,7 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                        <span>{patient?.fullName || 'Pasien'}</span>
+                        <span>{patient ? formatPatientFullWithBin(patient) : 'Pasien'}</span>
                         <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           · {patient?.noRm || '-'}
                         </span>
@@ -1430,20 +1461,45 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
 
       {/* Modal Printable Struk Penjualan Langsung Apotek */}
       {receiptSale && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md vista-window-frame rounded-xl overflow-hidden">
-            <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between no-print">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print-modal-backdrop">
+          <div className="w-full max-w-md vista-window-frame rounded-xl overflow-hidden print-sheet-container">
+            <div className="vista-titlebar px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 no-print">
               <span className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                Struk Penjualan Langsung Apotek — {receiptSale.noStruk}
+                Struk Apotek — {receiptSale.noStruk}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <select
+                  aria-label="Ukuran Kertas Struk"
+                  value={receiptPaper}
+                  onChange={(e) => {
+                    const val = e.target.value as 'a4' | ThermalPaperWidth;
+                    setReceiptPaper(val);
+                    if (val === '58' || val === '80') {
+                      setThermalPaperWidth(val);
+                    }
+                  }}
+                  className="px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="58">Thermal 58mm</option>
+                  <option value="80">Thermal 80mm</option>
+                  <option value="a4">Kertas A4 / Biasa</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="vista-primary-button px-3 py-1 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="vista-aero-button px-2.5 py-1 rounded text-xs font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  Cetak Struk
+                  Biasa
+                </button>
+                <button
+                  type="button"
+                  disabled={btPrinting}
+                  onClick={() => void handlePrintSaleBluetooth(receiptSale)}
+                  className="vista-primary-button px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                >
+                  <Bluetooth className="w-3.5 h-3.5" />
+                  {btPrinting ? '...' : 'Bluetooth'}
                 </button>
                 <button
                   type="button"
@@ -1455,8 +1511,21 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({
               </div>
             </div>
 
-            <div className="print-sheet p-5 bg-white text-slate-900 space-y-3 text-xs">
-              <div className="text-center border-b border-slate-300 pb-2.5">
+            <div
+              className={`print-sheet p-5 bg-white text-slate-900 space-y-3 text-xs ${
+                receiptPaper === '58'
+                  ? 'print-thermal-58 max-w-[270px] mx-auto p-3'
+                  : receiptPaper === '80'
+                    ? 'print-thermal-80 max-w-[340px] mx-auto p-4'
+                    : ''
+              }`}
+            >
+              <div className="text-center border-b border-slate-300 pb-2.5 flex flex-col items-center gap-1">
+                <img
+                  src={settings.clinicLogoDataUrl || DEFAULT_CLINIC_LOGO_URL}
+                  alt="Logo Klinik"
+                  className="w-10 h-10 object-contain rounded"
+                />
                 <div className="font-display text-base font-bold">{settings.clinicName}</div>
                 <div className="text-[11px] text-slate-600">
                   {settings.clinicAddress}, {settings.city} · Telp {settings.phone}

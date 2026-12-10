@@ -1014,9 +1014,15 @@ export default function App() {
                       patients={patients}
                       records={records}
                       currentUser={currentUser}
+                      settings={settings}
                       onPatientCreated={(pat) =>
                         setPatients((prev) =>
                           prev.some((p) => p.id === pat.id) ? prev : [pat, ...prev]
+                        )
+                      }
+                      onPatientUpdated={(pat) =>
+                        setPatients((prev) =>
+                          prev.map((p) => (p.id === pat.id ? pat : p))
                         )
                       }
                       onPatientsImported={setPatients}

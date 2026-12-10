@@ -18,6 +18,7 @@ export interface ParsedSpreadsheet {
 export interface ImportedPatientRow {
   noRm?: string;
   fullName: string;
+  parentName?: string;
   nik: string;
   birthDate: string;
   gender: 'L' | 'P';
@@ -58,6 +59,7 @@ export interface ImportedMedicalRecordRow {
   visitDate: string;
   noRm?: string;
   patientName: string;
+  parentName?: string;
   nik?: string;
   birthDate?: string;
   gender?: 'L' | 'P';
@@ -315,6 +317,17 @@ export function mapRowsToPatients(records: Array<Record<string, unknown>>): {
     }
 
     const noRm = pickString(row, ['no_rm', 'norm', 'no_rekam_medis', 'rekam_medis', 'mrn']);
+    const parentName =
+      pickString(row, [
+        'bin_nama_orang_tua',
+        'bin_binti',
+        'bin',
+        'binti',
+        'nama_orang_tua',
+        'orang_tua',
+        'nama_ayah',
+        'parent_name',
+      ]) || undefined;
     const nik = pickString(row, ['nik', 'no_ktp', 'ktp', 'no_nik']);
     const birthDate = normalizeDateCell(
       pickCell(row, ['tgl_lahir', 'tanggal_lahir', 'birth_date', 'dob', 'ttl']),
@@ -335,6 +348,7 @@ export function mapRowsToPatients(records: Array<Record<string, unknown>>): {
     validRows.push({
       noRm: noRm || undefined,
       fullName,
+      parentName,
       nik,
       birthDate,
       gender,
@@ -501,6 +515,7 @@ export async function downloadPatientsExcel(patients: Patient[], templateOnly = 
   const header = [
     'No RM',
     'Nama Lengkap',
+    'Bin / Nama Orang Tua',
     'NIK',
     'Tgl Lahir',
     'Gender',
@@ -517,6 +532,7 @@ export async function downloadPatientsExcel(patients: Patient[], templateOnly = 
         [
           '',
           'Siti Aminah',
+          'H. Abdullah',
           '3201015005920001',
           '1992-05-10',
           'P',
@@ -530,6 +546,7 @@ export async function downloadPatientsExcel(patients: Patient[], templateOnly = 
         [
           '',
           'Budi Santoso',
+          'H. Mulyono',
           '3201011208850002',
           '1985-08-12',
           'L',
@@ -544,6 +561,7 @@ export async function downloadPatientsExcel(patients: Patient[], templateOnly = 
     : patients.map((p) => [
         p.noRm,
         p.fullName,
+        p.parentName || '',
         p.nik,
         p.birthDate,
         p.gender,
@@ -561,6 +579,7 @@ export async function downloadPatientsExcel(patients: Patient[], templateOnly = 
     columns: [
       { width: 16 },
       { width: 26 },
+      { width: 22 },
       { width: 18 },
       { width: 13 },
       { width: 9 },
@@ -771,6 +790,7 @@ export function downloadMedicalRecordsXls(
     { header: 'Tanggal Kunjungan', width: 118 },
     { header: 'No. RM', width: 95 },
     { header: 'Nama Pasien', width: 155 },
+    { header: 'Bin / Nama Orang Tua', width: 130 },
     { header: 'NIK', width: 120 },
     { header: 'Tgl Lahir', width: 82 },
     { header: 'Gender', width: 52 },
@@ -860,6 +880,7 @@ export function downloadMedicalRecordsXls(
         stringCell(rec.visitDate.slice(0, 16).replace('T', ' ')),
         stringCell(pat?.noRm || '-'),
         stringCell(pat?.fullName || rec.patientId),
+        stringCell(pat?.parentName || '-'),
         stringCell(pat?.nik || '-'),
         stringCell(pat?.birthDate || '-'),
         stringCell(pat?.gender || '-'),
@@ -979,6 +1000,17 @@ export function mapRowsToMedicalRecords(records: Array<Record<string, unknown>>)
     visitDate = `${visitDate}T${timeMatch ? `${timeMatch[1]}:00.000Z` : '09:00:00.000Z'}`;
 
     const nik = pickString(row, ['nik', 'no_ktp', 'ktp']).replace(/\s+/g, '');
+    const parentName =
+      pickString(row, [
+        'bin_nama_orang_tua',
+        'bin_binti',
+        'bin',
+        'binti',
+        'nama_orang_tua',
+        'orang_tua',
+        'nama_ayah',
+        'parent_name',
+      ]) || undefined;
     const birthDate = normalizeDateCell(
       pickCell(row, ['tgl_lahir', 'tanggal_lahir', 'birth_date']),
       '1990-01-01'
@@ -1062,6 +1094,7 @@ export function mapRowsToMedicalRecords(records: Array<Record<string, unknown>>)
       visitDate,
       noRm: noRm && noRm !== '-' ? noRm : undefined,
       patientName: patientName || `Pasien ${noRm}`,
+      parentName: parentName && parentName !== '-' ? parentName : undefined,
       nik: nik && nik !== '-' ? nik : undefined,
       birthDate,
       gender,
@@ -1096,6 +1129,7 @@ export async function downloadMedicalRecordsTemplateXlsx(): Promise<void> {
     'Tanggal Kunjungan',
     'No. RM',
     'Nama Pasien',
+    'Bin / Nama Orang Tua',
     'NIK',
     'Tgl Lahir',
     'Gender',
@@ -1124,6 +1158,7 @@ export async function downloadMedicalRecordsTemplateXlsx(): Promise<void> {
       '2026-12-09 09:30',
       'KW-2026-0001',
       'Budi Santoso',
+      'H. Mulyono',
       '3201015005920001',
       '1992-05-15',
       'L',
@@ -1153,6 +1188,7 @@ export async function downloadMedicalRecordsTemplateXlsx(): Promise<void> {
       { width: 18 },
       { width: 14 },
       { width: 22 },
+      { width: 20 },
       { width: 18 },
       { width: 12 },
       { width: 8 },

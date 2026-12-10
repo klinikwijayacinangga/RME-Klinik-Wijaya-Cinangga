@@ -491,6 +491,20 @@
     background: #ffffff !important;
     color: #0f172a !important;
   }
+  .print-sheet.print-thermal-58 {
+    width: 58mm !important;
+    max-width: 58mm !important;
+    padding: 3mm !important;
+    font-size: 10px !important;
+    line-height: 1.3 !important;
+  }
+  .print-sheet.print-thermal-80 {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    padding: 4mm !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
   .no-print {
     display: none !important;
   }
