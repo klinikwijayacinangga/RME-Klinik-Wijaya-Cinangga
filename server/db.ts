@@ -1503,9 +1503,23 @@ export function loadDatabase(): ClinicDatabase {
 export function saveDatabase(db: ClinicDatabase): void {
   ensureDataDirs();
   cachedDb = db;
-  const tmpPath = `${DB_FILE}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpPath, DB_FILE);
+  const serialized = JSON.stringify(db);
+  const tmpPath = `${DB_FILE}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, serialized, 'utf8');
+    fs.renameSync(tmpPath, DB_FILE);
+  } catch {
+    // Windows Defender / indexer can briefly lock DB_FILE during rename
+    try {
+      fs.writeFileSync(DB_FILE, serialized, 'utf8');
+    } finally {
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch {
+        // ignore temp cleanup failure
+      }
+    }
+  }
 }
 
 export function maskSecret(secret: string): string {

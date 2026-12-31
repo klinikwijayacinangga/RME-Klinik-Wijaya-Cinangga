@@ -33,7 +33,7 @@ server_running() {
 open_app_window() {
   for browser in google-chrome chromium chromium-browser microsoft-edge brave-browser; do
     if command -v "${browser}" >/dev/null 2>&1; then
-      nohup "${browser}" --app="${URL}" >/dev/null 2>&1 &
+      nohup "${browser}" --app="${URL}" --disable-dev-shm-usage >/dev/null 2>&1 &
       return 0
     fi
   done

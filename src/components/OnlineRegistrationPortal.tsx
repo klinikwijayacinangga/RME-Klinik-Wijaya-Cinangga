@@ -204,9 +204,9 @@ export const OnlineRegistrationPortal: React.FC<OnlineRegistrationPortalProps> =
 
   return (
     <div className="min-h-screen w-full p-2.5 sm:p-6 md:p-8 flex items-center justify-center relative z-10">
-      <div className="w-full max-w-5xl vista-window-frame rounded-xl overflow-hidden vista-window-animate">
-        <div className="vista-titlebar px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+      <div className="w-full max-w-5xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-xl vista-window-animate">
+        <div className="kw-brand-bar px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-white">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src={
                 info?.clinicLogoDataUrl ||
@@ -214,16 +214,16 @@ export const OnlineRegistrationPortal: React.FC<OnlineRegistrationPortalProps> =
               }
               alt={`Logo ${info?.clinicName || 'Klinik Wijaya'}`}
               referrerPolicy="no-referrer"
-              className="w-7 h-7 rounded-md object-cover border border-white/60 shrink-0"
+              className="w-8 h-8 rounded-lg object-cover border border-white/40 bg-white shrink-0 shadow-xs"
             />
-            <span className="font-display font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
+            <span className="font-display font-bold text-sm sm:text-base truncate">
               {info?.clinicName || 'Klinik Wijaya'} — Daftar Online &amp; WhatsApp
             </span>
           </div>
           <button
             type="button"
             onClick={onBackToStaff}
-            className="vista-aero-button px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-white/18 hover:bg-white/28 border border-white/30 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Kembali ke Workstation</span>

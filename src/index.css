@@ -7,226 +7,224 @@
     --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-    /* 1. Aero Aurora (Default Light) */
-    --aero-glass-bg: rgba(232, 244, 248, 0.78);
-    --aero-glass-border: rgba(255, 255, 255, 0.62);
-    --aero-glass-outer: rgba(15, 36, 54, 0.42);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.56) 0%,
-      rgba(220, 240, 248, 0.30) 46%,
-      rgba(174, 214, 232, 0.24) 50%,
-      rgba(205, 234, 245, 0.38) 100%
-    );
-    --aero-accent: #0f766e;
-    --aero-accent-hover: #14968c;
-    --aero-accent-deep: #0b5e58;
-    --aero-backdrop-overlay: rgba(8, 28, 42, 0.38);
-  }
-
-  /* 2. Aero Pearl (Light Crystal Silver-Blue) */
-  html.theme-aero-pearl {
-    --aero-glass-bg: rgba(244, 248, 252, 0.80);
-    --aero-glass-border: rgba(255, 255, 255, 0.80);
-    --aero-glass-outer: rgba(100, 128, 156, 0.32);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.82) 0%,
-      rgba(232, 242, 252, 0.54) 48%,
-      rgba(212, 228, 246, 0.46) 52%,
-      rgba(235, 244, 252, 0.68) 100%
-    );
-    --aero-accent: #0369a1;
-    --aero-accent-hover: #0284c7;
-    --aero-accent-deep: #075985;
-    --aero-backdrop-overlay: rgba(215, 232, 247, 0.45);
-  }
-
-  /* 3. Aero Emerald (Light Clinical Green) */
-  html.theme-aero-emerald {
-    --aero-glass-bg: rgba(236, 248, 243, 0.78);
-    --aero-glass-border: rgba(255, 255, 255, 0.65);
-    --aero-glass-outer: rgba(16, 60, 44, 0.36);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.60) 0%,
-      rgba(214, 244, 232, 0.36) 48%,
-      rgba(182, 228, 210, 0.28) 52%,
-      rgba(212, 242, 230, 0.44) 100%
-    );
-    --aero-accent: #047857;
-    --aero-accent-hover: #059669;
-    --aero-accent-deep: #065f46;
-    --aero-backdrop-overlay: rgba(8, 42, 32, 0.40);
-  }
-
-  /* 4. Aero Sapphire (Light Corporate Blue) */
-  html.theme-aero-sapphire {
-    --aero-glass-bg: rgba(234, 242, 252, 0.78);
-    --aero-glass-border: rgba(255, 255, 255, 0.68);
-    --aero-glass-outer: rgba(30, 58, 138, 0.36);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.66) 0%,
-      rgba(214, 230, 252, 0.38) 48%,
-      rgba(186, 212, 248, 0.32) 52%,
-      rgba(218, 233, 254, 0.48) 100%
-    );
-    --aero-accent: #1d4ed8;
-    --aero-accent-hover: #2563eb;
-    --aero-accent-deep: #1e40af;
-    --aero-backdrop-overlay: rgba(15, 29, 68, 0.42);
-  }
-
-  /* 5. Aero Rosewood (Light Warm Rose-Terracotta) */
-  html.theme-aero-rosewood {
-    --aero-glass-bg: rgba(252, 242, 244, 0.80);
-    --aero-glass-border: rgba(255, 255, 255, 0.72);
-    --aero-glass-outer: rgba(136, 19, 55, 0.30);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(252, 224, 230, 0.42) 48%,
-      rgba(244, 202, 212, 0.32) 52%,
-      rgba(250, 226, 232, 0.48) 100%
-    );
-    --aero-accent: #be123c;
-    --aero-accent-hover: #e11d48;
-    --aero-accent-deep: #9f1239;
-    --aero-backdrop-overlay: rgba(56, 14, 28, 0.36);
-  }
-
-  /* 6. Aero Sand Amber (Light Warm Daylight) */
-  html.theme-aero-amber {
-    --aero-glass-bg: rgba(253, 247, 236, 0.80);
-    --aero-glass-border: rgba(255, 255, 255, 0.72);
-    --aero-glass-outer: rgba(120, 53, 15, 0.30);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.70) 0%,
-      rgba(253, 236, 204, 0.44) 48%,
-      rgba(245, 216, 168, 0.34) 52%,
-      rgba(252, 236, 206, 0.50) 100%
-    );
-    --aero-accent: #b45309;
-    --aero-accent-hover: #d97706;
-    --aero-accent-deep: #92400e;
-    --aero-backdrop-overlay: rgba(48, 28, 8, 0.36);
-  }
-
-  /* 7. Aero Glacier Mint (Light Cool Aqua-Mint) */
-  html.theme-aero-mint {
-    --aero-glass-bg: rgba(236, 250, 248, 0.78);
-    --aero-glass-border: rgba(255, 255, 255, 0.72);
-    --aero-glass-outer: rgba(19, 78, 74, 0.32);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(208, 246, 240, 0.40) 48%,
-      rgba(176, 236, 226, 0.32) 52%,
-      rgba(212, 246, 240, 0.46) 100%
-    );
+    /* 1. Teal Klinis (Default Light — Vibrant & Crisp) */
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #e2e8f0;
+    --aero-glass-outer: rgba(15, 23, 42, 0.08);
+    --aero-chrome-bg: #ffffff;
     --aero-accent: #0d9488;
-    --aero-accent-hover: #14b8a6;
-    --aero-accent-deep: #0f766e;
-    --aero-backdrop-overlay: rgba(10, 44, 40, 0.34);
+    --aero-accent-2: #0284c7;
+    --aero-accent-hover: #0f766e;
+    --aero-accent-deep: #115e59;
+    --aero-accent-soft: #f0fdfa;
+    --aero-accent-soft-border: #99f6e4;
+    --aero-accent-glow: rgba(13, 148, 136, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #f0f9ff 0%, #f1f5f9 45%, #ecfdf5 100%);
+    --kw-sidebar-bg: #ffffff;
+    --kw-canvas-bg: #f4f7fb;
+    --kw-auth-bg: linear-gradient(135deg, #0f766e 0%, #0284c7 58%, #0369a1 100%);
+    --aero-backdrop-overlay: rgba(15, 23, 42, 0.04);
   }
 
-  /* 8. Aero Violet Mist (Light Calm Lavender) */
+  /* 2. Langit Cerah (Light Sky Blue) */
+  html.theme-aero-pearl {
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #dbeafe;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #0284c7;
+    --aero-accent-2: #2563eb;
+    --aero-accent-hover: #0369a1;
+    --aero-accent-deep: #075985;
+    --aero-accent-soft: #f0f9ff;
+    --aero-accent-soft-border: #bae6fd;
+    --aero-accent-glow: rgba(2, 132, 199, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 50%, #eff6ff 100%);
+    --kw-canvas-bg: #f2f7fc;
+    --kw-auth-bg: linear-gradient(135deg, #0369a1 0%, #0284c7 52%, #2563eb 100%);
+  }
+
+  /* 3. Hijau Zamrud (Light Vibrant Emerald) */
+  html.theme-aero-emerald {
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #d1fae5;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #059669;
+    --aero-accent-2: #0d9488;
+    --aero-accent-hover: #047857;
+    --aero-accent-deep: #065f46;
+    --aero-accent-soft: #ecfdf5;
+    --aero-accent-soft-border: #a7f3d0;
+    --aero-accent-glow: rgba(5, 150, 105, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 50%, #f0fdfa 100%);
+    --kw-canvas-bg: #f2f9f6;
+    --kw-auth-bg: linear-gradient(135deg, #047857 0%, #059669 55%, #0d9488 100%);
+  }
+
+  /* 4. Biru Safir (Light Corporate Sapphire) */
+  html.theme-aero-sapphire {
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #dbeafe;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #2563eb;
+    --aero-accent-2: #4f46e5;
+    --aero-accent-hover: #1d4ed8;
+    --aero-accent-deep: #1e40af;
+    --aero-accent-soft: #eff6ff;
+    --aero-accent-soft-border: #bfdbfe;
+    --aero-accent-glow: rgba(37, 99, 235, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #eff6ff 0%, #f8fafc 50%, #eef2ff 100%);
+    --kw-canvas-bg: #f3f6fc;
+    --kw-auth-bg: linear-gradient(135deg, #1e3a8a 0%, #2563eb 55%, #4f46e5 100%);
+  }
+
+  /* 5. Koral & Mawar (Light Warm Rose) */
+  html.theme-aero-rosewood {
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #ffe4e6;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #e11d48;
+    --aero-accent-2: #db2777;
+    --aero-accent-hover: #be123c;
+    --aero-accent-deep: #9f1239;
+    --aero-accent-soft: #fff1f2;
+    --aero-accent-soft-border: #fecdd3;
+    --aero-accent-glow: rgba(225, 29, 72, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #fff1f2 0%, #f8fafc 50%, #fdf2f8 100%);
+    --kw-canvas-bg: #fbf5f6;
+    --kw-auth-bg: linear-gradient(135deg, #9f1239 0%, #e11d48 55%, #f97316 100%);
+  }
+
+  /* 6. Senja Amber (Light Warm Amber) */
+  html.theme-aero-amber {
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #fef3c7;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #d97706;
+    --aero-accent-2: #ea580c;
+    --aero-accent-hover: #b45309;
+    --aero-accent-deep: #92400e;
+    --aero-accent-soft: #fffbeb;
+    --aero-accent-soft-border: #fde68a;
+    --aero-accent-glow: rgba(217, 119, 6, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #fffbeb 0%, #f8fafc 50%, #fff7ed 100%);
+    --kw-canvas-bg: #faf8f3;
+    --kw-auth-bg: linear-gradient(135deg, #92400e 0%, #d97706 55%, #ea580c 100%);
+  }
+
+  /* 7. Mint Segar (Light Aqua Cyan) */
+  html.theme-aero-mint {
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #cffafe;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #0891b2;
+    --aero-accent-2: #0d9488;
+    --aero-accent-hover: #0e7490;
+    --aero-accent-deep: #155e75;
+    --aero-accent-soft: #ecfeff;
+    --aero-accent-soft-border: #a5f3fc;
+    --aero-accent-glow: rgba(8, 145, 178, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #ecfeff 0%, #f8fafc 50%, #f0fdfa 100%);
+    --kw-canvas-bg: #f1f9fa;
+    --kw-auth-bg: linear-gradient(135deg, #155e75 0%, #0891b2 55%, #14b8a6 100%);
+  }
+
+  /* 8. Indigo Violet (Light Creative Violet) */
   html.theme-aero-lavender {
-    --aero-glass-bg: rgba(245, 243, 253, 0.80);
-    --aero-glass-border: rgba(255, 255, 255, 0.74);
-    --aero-glass-outer: rgba(76, 29, 149, 0.30);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(232, 224, 252, 0.44) 48%,
-      rgba(212, 200, 248, 0.34) 52%,
-      rgba(232, 226, 252, 0.48) 100%
-    );
-    --aero-accent: #6d28d9;
-    --aero-accent-hover: #7c3aed;
+    --aero-glass-bg: #ffffff;
+    --aero-glass-border: #ede9fe;
+    --aero-chrome-bg: #ffffff;
+    --aero-accent: #7c3aed;
+    --aero-accent-2: #4f46e5;
+    --aero-accent-hover: #6d28d9;
     --aero-accent-deep: #5b21b6;
-    --aero-backdrop-overlay: rgba(28, 14, 58, 0.38);
+    --aero-accent-soft: #f5f3ff;
+    --aero-accent-soft-border: #ddd6fe;
+    --aero-accent-glow: rgba(124, 58, 237, 0.22);
+    --kw-shell-bg: linear-gradient(135deg, #f5f3ff 0%, #f8fafc 50%, #eef2ff 100%);
+    --kw-canvas-bg: #f6f4fb;
+    --kw-auth-bg: linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #4f46e5 100%);
   }
 
-  /* 9. Aero Obsidian (Dark Smoked Glass) */
+  /* 9. Gelap Obsidian (Dark High-Contrast Slate + Teal) */
   html.dark,
   html.theme-aero-obsidian {
-    --aero-glass-bg: rgba(18, 26, 36, 0.82);
-    --aero-glass-border: rgba(148, 178, 206, 0.24);
-    --aero-glass-outer: rgba(0, 0, 0, 0.74);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.14) 0%,
-      rgba(36, 52, 70, 0.58) 48%,
-      rgba(18, 28, 40, 0.74) 52%,
-      rgba(28, 42, 58, 0.64) 100%
-    );
-    --aero-accent: #0d9488;
-    --aero-accent-hover: #14b8a6;
+    --aero-glass-bg: #0f172a;
+    --aero-glass-border: #1e293b;
+    --aero-glass-outer: rgba(0, 0, 0, 0.55);
+    --aero-chrome-bg: #0f172a;
+    --aero-accent: #14b8a6;
+    --aero-accent-2: #0ea5e9;
+    --aero-accent-hover: #0d9488;
     --aero-accent-deep: #0f766e;
-    --aero-backdrop-overlay: rgba(6, 10, 16, 0.64);
+    --aero-accent-soft: rgba(20, 184, 166, 0.14);
+    --aero-accent-soft-border: rgba(45, 212, 191, 0.30);
+    --aero-accent-glow: rgba(20, 184, 166, 0.28);
+    --kw-shell-bg: #090e1a;
+    --kw-sidebar-bg: #0f172a;
+    --kw-canvas-bg: #0b1120;
+    --kw-auth-bg: linear-gradient(135deg, #0b1120 0%, #0f766e 60%, #0369a1 100%);
+    --aero-backdrop-overlay: rgba(2, 6, 23, 0.45);
   }
 
-  /* 10. Aero Midnight Navy (Dark Ocean) */
+  /* 10. Gelap Samudra (Dark Midnight Blue) */
   html.theme-aero-midnight {
-    --aero-glass-bg: rgba(15, 23, 42, 0.84);
-    --aero-glass-border: rgba(125, 211, 252, 0.24);
-    --aero-glass-outer: rgba(2, 6, 23, 0.78);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(186, 230, 253, 0.14) 0%,
-      rgba(30, 58, 110, 0.54) 48%,
-      rgba(15, 23, 42, 0.78) 52%,
-      rgba(23, 37, 74, 0.66) 100%
-    );
-    --aero-accent: #0284c7;
-    --aero-accent-hover: #0ea5e9;
+    --aero-glass-bg: #0c1426;
+    --aero-glass-border: #1d2d4e;
+    --aero-chrome-bg: #0c1426;
+    --aero-accent: #0ea5e9;
+    --aero-accent-2: #3b82f6;
+    --aero-accent-hover: #0284c7;
     --aero-accent-deep: #0369a1;
-    --aero-backdrop-overlay: rgba(4, 10, 24, 0.68);
+    --aero-accent-soft: rgba(14, 165, 233, 0.14);
+    --aero-accent-soft-border: rgba(56, 189, 248, 0.30);
+    --aero-accent-glow: rgba(14, 165, 233, 0.28);
+    --kw-shell-bg: #060b16;
+    --kw-sidebar-bg: #0c1426;
+    --kw-canvas-bg: #081020;
+    --kw-auth-bg: linear-gradient(135deg, #060b16 0%, #1e3a8a 60%, #0284c7 100%);
   }
 
-  /* 11. Aero Pine Dark (Dark Emerald Forest) */
+  /* 11. Gelap Zamrud (Dark Forest Emerald) */
   html.theme-aero-forest {
-    --aero-glass-bg: rgba(14, 28, 24, 0.84);
-    --aero-glass-border: rgba(110, 231, 183, 0.22);
-    --aero-glass-outer: rgba(2, 18, 12, 0.78);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(167, 243, 208, 0.14) 0%,
-      rgba(16, 66, 52, 0.56) 48%,
-      rgba(10, 32, 26, 0.76) 52%,
-      rgba(14, 48, 38, 0.66) 100%
-    );
-    --aero-accent: #059669;
-    --aero-accent-hover: #10b981;
+    --aero-glass-bg: #0a1814;
+    --aero-glass-border: #16332a;
+    --aero-chrome-bg: #0a1814;
+    --aero-accent: #10b981;
+    --aero-accent-2: #14b8a6;
+    --aero-accent-hover: #059669;
     --aero-accent-deep: #047857;
-    --aero-backdrop-overlay: rgba(4, 18, 14, 0.66);
+    --aero-accent-soft: rgba(16, 185, 129, 0.14);
+    --aero-accent-soft-border: rgba(52, 211, 153, 0.28);
+    --aero-accent-glow: rgba(16, 185, 129, 0.28);
+    --kw-shell-bg: #050f0c;
+    --kw-sidebar-bg: #0a1814;
+    --kw-canvas-bg: #07130f;
+    --kw-auth-bg: linear-gradient(135deg, #050f0c 0%, #065f46 58%, #0d9488 100%);
   }
 
-  /* 12. Aero Burgundy Slate (Dark High-Contrast Crimson) */
+  /* 12. Gelap Koral IGD (Dark Crimson Slate) */
   html.theme-aero-crimson {
-    --aero-glass-bg: rgba(30, 20, 26, 0.84);
-    --aero-glass-border: rgba(253, 164, 175, 0.24);
-    --aero-glass-outer: rgba(18, 6, 12, 0.80);
-    --aero-chrome-bg: linear-gradient(
-      180deg,
-      rgba(255, 228, 230, 0.13) 0%,
-      rgba(78, 28, 46, 0.54) 48%,
-      rgba(34, 16, 24, 0.78) 52%,
-      rgba(56, 22, 34, 0.66) 100%
-    );
-    --aero-accent: #e11d48;
-    --aero-accent-hover: #f43f5e;
+    --aero-glass-bg: #1a1016;
+    --aero-glass-border: #381d2a;
+    --aero-chrome-bg: #1a1016;
+    --aero-accent: #f43f5e;
+    --aero-accent-2: #ec4899;
+    --aero-accent-hover: #e11d48;
     --aero-accent-deep: #be123c;
-    --aero-backdrop-overlay: rgba(18, 6, 12, 0.68);
+    --aero-accent-soft: rgba(244, 63, 94, 0.14);
+    --aero-accent-soft-border: rgba(251, 113, 133, 0.30);
+    --aero-accent-glow: rgba(244, 63, 94, 0.28);
+    --kw-shell-bg: #10090d;
+    --kw-sidebar-bg: #1a1016;
+    --kw-canvas-bg: #130b10;
+    --kw-auth-bg: linear-gradient(135deg, #150b11 0%, #9f1239 58%, #e11d48 100%);
   }
 
   body {
     font-family: var(--font-body);
     margin: 0;
     padding: 0;
+    background: var(--kw-canvas-bg);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -240,15 +238,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  html.font-compact {
-    font-size: 14px;
-  }
-  html.font-normal {
-    font-size: 16px;
-  }
-  html.font-large {
-    font-size: 17.5px;
-  }
+  html.font-compact { font-size: 14px; }
+  html.font-normal { font-size: 16px; }
+  html.font-large { font-size: 17.5px; }
+
   html.ui-no-anim *,
   html.ui-no-anim *::before,
   html.ui-no-anim *::after {
@@ -280,19 +273,17 @@
   html.font-family-lora { --font-display: 'Lora', Georgia, serif; --font-body: 'Lora', Georgia, serif; }
 }
 
-/* Compositor-only Vista UI Animations */
-@keyframes vistaWindowIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+/* Disable software-stalling full-screen backdrop blur on Linux Mint / low-GPU PCs */
+@layer utilities {
+  .backdrop-blur-xs,
+  .backdrop-blur-sm {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }
 
-@keyframes vistaTabEnter {
+/* Snappy 60fps Compositor-Only Animations */
+@keyframes vistaWindowIn {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -303,10 +294,21 @@
   }
 }
 
+@keyframes vistaTabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes vistaPopoverIn {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.985);
+    transform: translateY(-3px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -315,112 +317,81 @@
 }
 
 .vista-window-animate {
-  animation: vistaWindowIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vistaWindowIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vista-tab-enter {
-  animation: vistaTabEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vistaTabEnter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .vista-popover-in {
-  animation: vistaPopoverIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vistaPopoverIn 130ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Fresh Glass Icon Tile (Vista Specular Sheen) */
+/* Vibrant Modern Icon Tile */
 .vista-icon-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.45rem;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(226, 240, 248, 0.42) 52%,
-    rgba(205, 228, 240, 0.52) 100%
-  );
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 1px 2px rgba(15, 23, 42, 0.08);
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease;
+  border-radius: 0.5rem;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
 }
 
 .dark .vista-icon-badge {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(30, 41, 59, 0.75) 55%,
-    rgba(15, 23, 42, 0.88) 100%
-  );
-  border: 1px solid rgba(148, 178, 206, 0.22);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 1px 2px rgba(0, 0, 0, 0.35);
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(51, 65, 85, 0.85);
 }
 
 .group:hover .vista-icon-badge {
-  transform: translateY(-1px) scale(1.04);
-  filter: brightness(1.06);
+  transform: scale(1.05);
 }
 
 .vista-icon-badge-active {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.32) 0%,
-    rgba(255, 255, 255, 0.14) 55%,
-    rgba(0, 0, 0, 0.10) 100%
-  );
-  border-color: rgba(255, 255, 255, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
-/* Windows Vista Aero Glass Surface Primitives */
+/* Modern High-Performance Surface Primitives (Zero Backdrop-Blur Lag!) */
 .vista-window-frame {
-  background: var(--aero-glass-bg);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  background: var(--kw-sidebar-bg);
   border: 1px solid var(--aero-glass-border);
   box-shadow:
-    0 24px 60px -12px rgba(4, 16, 28, 0.42),
-    0 0 0 1px var(--aero-glass-outer),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  transition: background-color 220ms ease, border-color 220ms ease;
+    0 12px 32px -12px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
 .dark .vista-window-frame {
+  background: var(--kw-sidebar-bg);
+  border-color: var(--aero-glass-border);
   box-shadow:
-    0 26px 64px -12px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(148, 178, 206, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 16px 40px -12px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .vista-titlebar {
   background: var(--aero-chrome-bg);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid var(--aero-glass-border);
 }
 
 .dark .vista-titlebar {
-  border-bottom: 1px solid rgba(148, 178, 206, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: var(--aero-chrome-bg);
+  border-bottom: 1px solid var(--aero-glass-border);
 }
 
+/* Crisp Secondary Button */
 .vista-aero-button {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(241, 247, 251, 0.76) 49%,
-    rgba(224, 236, 245, 0.78) 51%,
-    rgba(240, 248, 253, 0.90) 100%
-  );
-  border: 1px solid rgba(120, 148, 174, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease, border-color 140ms ease;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .vista-aero-button:hover:not(:disabled) {
   border-color: var(--aero-accent);
-  filter: brightness(1.03);
+  background: var(--aero-accent-soft);
+  box-shadow: 0 2px 6px var(--aero-accent-glow);
 }
 
 .vista-aero-button:active:not(:disabled) {
@@ -428,39 +399,67 @@
 }
 
 .dark .vista-aero-button {
-  background: linear-gradient(
-    180deg,
-    rgba(52, 68, 86, 0.85) 0%,
-    rgba(36, 48, 62, 0.88) 49%,
-    rgba(24, 34, 46, 0.92) 51%,
-    rgba(34, 46, 60, 0.88) 100%
-  );
-  border: 1px solid rgba(148, 178, 206, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: #1e293b;
+  border: 1px solid #334155;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
+.dark .vista-aero-button:hover:not(:disabled) {
+  border-color: var(--aero-accent);
+  background: var(--aero-accent-soft);
+}
+
+/* Vibrant Gradient Primary Button & Active Nav Pill */
 .vista-primary-button {
-  background: linear-gradient(
-    180deg,
-    var(--aero-accent-hover) 0%,
-    var(--aero-accent) 50%,
-    var(--aero-accent-deep) 51%,
-    var(--aero-accent) 100%
-  );
-  border: 1px solid var(--aero-accent-deep);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    0 1px 3px rgba(15, 23, 42, 0.18);
+  background: linear-gradient(135deg, var(--aero-accent) 0%, var(--aero-accent-2) 100%);
+  border: 1px solid transparent;
+  box-shadow: 0 4px 12px -2px var(--aero-accent-glow), 0 1px 2px rgba(15, 23, 42, 0.12);
   color: #ffffff;
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease, box-shadow 140ms ease;
 }
 
 .vista-primary-button:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 16px -2px var(--aero-accent-glow);
 }
 
 .vista-primary-button:active:not(:disabled) {
   transform: translateY(0.5px);
+}
+
+/* Vibrant Accent Hero Header Strip */
+.kw-page-hero {
+  background: linear-gradient(120deg, var(--aero-accent-soft) 0%, rgba(255, 255, 255, 0.96) 65%);
+  border: 1px solid var(--aero-accent-soft-border);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+}
+
+.dark .kw-page-hero {
+  background: linear-gradient(120deg, var(--aero-accent-soft) 0%, rgba(15, 23, 42, 0.92) 72%);
+  border-color: var(--aero-accent-soft-border);
+}
+
+.kw-brand-bar {
+  background: linear-gradient(135deg, var(--aero-accent) 0%, var(--aero-accent-2) 100%);
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 .pb-safe {

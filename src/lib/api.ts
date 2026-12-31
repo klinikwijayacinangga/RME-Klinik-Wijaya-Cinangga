@@ -24,7 +24,8 @@ export function applyVistaTheme(theme: ThemeId, glassOpacity = 78): void {
     root.classList.add('dark');
   }
 
-  const alpha = Math.max(0.55, Math.min(0.96, glassOpacity / 100));
+  // Keep surfaces crisp and high-contrast (avoid muddy transparency / slow software blur)
+  const alpha = Math.max(0.95, Math.min(1, glassOpacity / 100));
   root.style.setProperty('--aero-glass-bg', `rgba(${meta.glassRgb}, ${alpha})`);
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BedDouble,
@@ -192,6 +192,8 @@ export default function App() {
   const [copiedKey, setCopiedKey] = useState('');
 
   const [examPatientId, setExamPatientId] = useState<string>('');
+  const examPatientIdRef = useRef<string>('');
+  examPatientIdRef.current = examPatientId;
   const [examQueueId, setExamQueueId] = useState<string | undefined>(undefined);
   const [examPoli, setExamPoli] = useState<string | undefined>(undefined);
   const [examComplaint, setExamComplaint] = useState<string | undefined>(undefined);
@@ -262,7 +264,7 @@ export default function App() {
       if (data.networkInfo) setNetworkInfo(data.networkInfo);
       setAnalytics(data.analytics);
       setConnectedNodes(data.connectedNodes);
-      if (!examPatientId && data.patients.length > 0) {
+      if (!examPatientIdRef.current && data.patients.length > 0) {
         setExamPatientId(data.patients[0].id);
       }
       applyVistaTheme(data.settings.activeTheme, data.settings.glassOpacity);
@@ -270,7 +272,7 @@ export default function App() {
     } finally {
       setLoadingWorkspace(false);
     }
-  }, [examPatientId]);
+  }, []);
 
   useEffect(() => {
     if (!token) return;
@@ -521,33 +523,33 @@ export default function App() {
       id: NavTab;
       label: string;
       shortLabel: string;
+      group: 'pelayanan' | 'penunjang' | 'manajemen';
       icon: typeof ClipboardList;
       moduleId?: string;
       iconColor: string;
+      badgeBg: string;
     }> = [
-      { id: 'queue', label: 'Antrean & WA', shortLabel: 'Antrean', icon: ClipboardList, iconColor: 'text-sky-700 dark:text-sky-400' },
-      { id: 'exam', label: 'Pemeriksaan 1-Tab', shortLabel: 'Periksa', icon: Stethoscope, iconColor: 'text-teal-700 dark:text-teal-400' },
-      {
-        id: 'letters',
-        label: 'Surat, Consent & Dok',
-        shortLabel: 'Surat & Dok',
-        icon: FileCheck2,
-        moduleId: 'surat-skrining',
-        iconColor: 'text-indigo-700 dark:text-indigo-400',
-      },
-      { id: 'pharmacy', label: 'Apotek & Stok', shortLabel: 'Apotek', icon: Pill, moduleId: 'apotek-stok', iconColor: 'text-emerald-700 dark:text-emerald-400' },
-      { id: 'lab', label: 'Laboratorium (LIS)', shortLabel: 'Lab', icon: FlaskConical, moduleId: 'lab-lis', iconColor: 'text-violet-700 dark:text-violet-400' },
-      { id: 'billing', label: 'Kasir & Tagihan', shortLabel: 'Kasir', icon: Receipt, moduleId: 'kasir-billing', iconColor: 'text-amber-700 dark:text-amber-400' },
-      { id: 'inpatient', label: 'Rawat Inap', shortLabel: 'Ranap', icon: BedDouble, moduleId: 'rawat-inap', iconColor: 'text-rose-700 dark:text-rose-400' },
-      { id: 'staff', label: 'SDM, Absensi & Jasa', shortLabel: 'Absensi', icon: BriefcaseMedical, moduleId: 'sdm-jasa', iconColor: 'text-cyan-700 dark:text-cyan-400' },
-      { id: 'accounting', label: 'Akuntansi & Pajak', shortLabel: 'Akuntansi', icon: Calculator, moduleId: 'akuntansi-keuangan', iconColor: 'text-emerald-700 dark:text-emerald-400' },
-      { id: 'analytics', label: 'Analitik Medis', shortLabel: 'Analitik', icon: Activity, iconColor: 'text-teal-700 dark:text-teal-400' },
-      { id: 'patients', label: 'Pasien & Rekam Medis', shortLabel: 'Rekam Medis', icon: Users, iconColor: 'text-sky-700 dark:text-sky-400' },
-      { id: 'satusehat', label: 'SATUSEHAT & Backup', shortLabel: 'SATUSEHAT', icon: CloudUpload, iconColor: 'text-blue-700 dark:text-blue-400' },
-      { id: 'settings', label: 'Pengaturan & Jaringan', shortLabel: 'Setting', icon: Settings, iconColor: 'text-slate-700 dark:text-slate-300' },
+      { id: 'queue', label: 'Antrean & WA', shortLabel: 'Antrean', group: 'pelayanan', icon: ClipboardList, iconColor: 'text-sky-600 dark:text-sky-400', badgeBg: 'bg-sky-50 dark:bg-sky-950/50 border-sky-200/80 dark:border-sky-800/60' },
+      { id: 'exam', label: 'Pemeriksaan 1-Tab', shortLabel: 'Periksa', group: 'pelayanan', icon: Stethoscope, iconColor: 'text-teal-600 dark:text-teal-400', badgeBg: 'bg-teal-50 dark:bg-teal-950/50 border-teal-200/80 dark:border-teal-800/60' },
+      { id: 'patients', label: 'Pasien & Rekam Medis', shortLabel: 'Rekam Medis', group: 'pelayanan', icon: Users, iconColor: 'text-blue-600 dark:text-blue-400', badgeBg: 'bg-blue-50 dark:bg-blue-950/50 border-blue-200/80 dark:border-blue-800/60' },
+      { id: 'inpatient', label: 'Rawat Inap', shortLabel: 'Ranap', group: 'pelayanan', icon: BedDouble, moduleId: 'rawat-inap', iconColor: 'text-rose-600 dark:text-rose-400', badgeBg: 'bg-rose-50 dark:bg-rose-950/50 border-rose-200/80 dark:border-rose-800/60' },
+      { id: 'letters', label: 'Surat, Consent & Dok', shortLabel: 'Surat & Dok', group: 'pelayanan', icon: FileCheck2, moduleId: 'surat-skrining', iconColor: 'text-indigo-600 dark:text-indigo-400', badgeBg: 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200/80 dark:border-indigo-800/60' },
+      { id: 'pharmacy', label: 'Apotek & Stok', shortLabel: 'Apotek', group: 'penunjang', icon: Pill, moduleId: 'apotek-stok', iconColor: 'text-emerald-600 dark:text-emerald-400', badgeBg: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-800/60' },
+      { id: 'lab', label: 'Laboratorium (LIS)', shortLabel: 'Lab', group: 'penunjang', icon: FlaskConical, moduleId: 'lab-lis', iconColor: 'text-violet-600 dark:text-violet-400', badgeBg: 'bg-violet-50 dark:bg-violet-950/50 border-violet-200/80 dark:border-violet-800/60' },
+      { id: 'billing', label: 'Kasir & Tagihan', shortLabel: 'Kasir', group: 'penunjang', icon: Receipt, moduleId: 'kasir-billing', iconColor: 'text-amber-600 dark:text-amber-400', badgeBg: 'bg-amber-50 dark:bg-amber-950/50 border-amber-200/80 dark:border-amber-800/60' },
+      { id: 'accounting', label: 'Akuntansi & Pajak', shortLabel: 'Akuntansi', group: 'penunjang', icon: Calculator, moduleId: 'akuntansi-keuangan', iconColor: 'text-emerald-600 dark:text-emerald-400', badgeBg: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-800/60' },
+      { id: 'staff', label: 'SDM, Absensi & Jasa', shortLabel: 'Absensi', group: 'manajemen', icon: BriefcaseMedical, moduleId: 'sdm-jasa', iconColor: 'text-cyan-600 dark:text-cyan-400', badgeBg: 'bg-cyan-50 dark:bg-cyan-950/50 border-cyan-200/80 dark:border-cyan-800/60' },
+      { id: 'analytics', label: 'Analitik Medis', shortLabel: 'Analitik', group: 'manajemen', icon: Activity, iconColor: 'text-teal-600 dark:text-teal-400', badgeBg: 'bg-teal-50 dark:bg-teal-950/50 border-teal-200/80 dark:border-teal-800/60' },
+      { id: 'satusehat', label: 'SATUSEHAT & Backup', shortLabel: 'SATUSEHAT', group: 'manajemen', icon: CloudUpload, iconColor: 'text-blue-600 dark:text-blue-400', badgeBg: 'bg-blue-50 dark:bg-blue-950/50 border-blue-200/80 dark:border-blue-800/60' },
+      { id: 'settings', label: 'Pengaturan & Jaringan', shortLabel: 'Setting', group: 'manajemen', icon: Settings, iconColor: 'text-slate-600 dark:text-slate-300', badgeBg: 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700' },
     ];
     return all.filter((item) => !item.moduleId || isModEnabled(item.moduleId));
   }, [isModEnabled]);
+
+  const activeNavMeta = useMemo(
+    () => navItems.find((n) => n.id === activeTab) || navItems[0],
+    [navItems, activeTab]
+  );
 
   const mobileBottomItems = useMemo(() => {
     const preferred: NavTab[] = ['queue', 'exam', 'staff', 'accounting'];
@@ -572,31 +574,22 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full relative overflow-x-hidden bg-slate-950">
-      {/* Windows Vista Aero Aurora Desktop Wallpaper Layer */}
-      <div className="fixed inset-0 z-0 pointer-events-none no-print">
-        <img
-          src="/src/assets/images/vista_aurora_wallpaper_1796218542289.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover"
-        />
-        <div
-          className="absolute inset-0 transition-colors duration-300"
-          style={{ backgroundColor: 'var(--aero-backdrop-overlay)' }}
-        />
-      </div>
-
+    <div
+      className="min-h-screen w-full relative overflow-x-hidden"
+      style={{ background: 'var(--kw-shell-bg)' }}
+    >
       {portalMode ? (
         <OnlineRegistrationPortal onBackToStaff={() => setPortalMode(false)} />
       ) : !authStatusLoaded ? (
-        <div className="min-h-screen flex items-center justify-center relative z-10 text-white text-sm">
-          Menghubungkan ke Server Klinik Wijaya...
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-slate-700 dark:text-slate-200 text-sm font-medium">
+          <div className="w-8 h-8 rounded-full border-3 border-slate-300 dark:border-slate-700 border-t-teal-600 animate-spin" />
+          <span>Menghubungkan ke Server Klinik Wijaya...</span>
         </div>
       ) : !token || !currentUser || !settings ? (
         loadingWorkspace ? (
-          <div className="min-h-screen flex items-center justify-center relative z-10 text-white text-sm">
-            Memuat workstation desktop...
+          <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-slate-700 dark:text-slate-200 text-sm font-medium">
+            <div className="w-8 h-8 rounded-full border-3 border-slate-300 dark:border-slate-700 border-t-teal-600 animate-spin" />
+            <span>Memuat workstation klinik...</span>
           </div>
         ) : (
           <AuthWindow
@@ -610,17 +603,146 @@ export default function App() {
           />
         )
       ) : (
-        /* Authenticated Windows Vista Aero Glass Desktop & Mobile Shell */
-        <div className="min-h-screen p-1.5 sm:p-4 lg:p-6 flex flex-col relative z-10 max-w-[1500px] mx-auto">
-          <div className="vista-window-frame vista-window-animate rounded-xl overflow-hidden flex-1 flex flex-col">
-            {/* Aero Glass Window Chrome Bar */}
-            <header className="vista-titlebar px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 no-print">
+        /* Modern High-Speed Clinical Workspace Shell (Zero Backdrop-Blur Lag) */
+        <div className="min-h-screen flex flex-col lg:flex-row">
+          {/* Vibrant Left Sidebar (Desktop) */}
+          <aside className="hidden lg:flex lg:w-64 shrink-0 flex-col justify-between bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 sticky top-0 h-screen overflow-y-auto no-print">
+            <div>
+              {/* Brand Header */}
+              <div className="p-4 border-b border-slate-100 dark:border-slate-800/80">
+                <div className="flex items-center gap-3">
+                  <img
+                    src={
+                      settings.clinicLogoDataUrl ||
+                      '/src/assets/images/klinik_wijaya_emblem_1796218543093.jpg'
+                    }
+                    alt={`Logo ${settings.clinicName}`}
+                    referrerPolicy="no-referrer"
+                    className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shadow-xs shrink-0 bg-white"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-display font-extrabold text-sm text-slate-900 dark:text-white truncate leading-tight">
+                      {settings.clinicName}
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      Faskes {settings.kodeFaskes}
+                    </div>
+                  </div>
+                </div>
+                <div className="h-1 w-full rounded-full mt-3.5 kw-brand-bar opacity-90" />
+              </div>
+
+              {/* Grouped Navigation */}
+              <nav className="p-3 space-y-4">
+                {(['pelayanan', 'penunjang', 'manajemen'] as const).map((grp) => {
+                  const groupItems = navItems.filter((item) => item.group === grp);
+                  if (groupItems.length === 0) return null;
+                  const heading =
+                    grp === 'pelayanan'
+                      ? 'Pelayanan Klinis'
+                      : grp === 'penunjang'
+                        ? 'Penunjang & Keuangan'
+                        : 'Manajemen & Sistem';
+                  return (
+                    <div key={grp} className="space-y-1">
+                      <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        {heading}
+                      </div>
+                      {groupItems.map((item) => {
+                        const Icon = item.icon;
+                        const active = activeTab === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setActiveTab(item.id)}
+                            className={`group w-full px-2.5 py-2 rounded-xl text-[13px] flex items-center gap-2.5 transition-all whitespace-nowrap cursor-pointer text-left ${
+                              active
+                                ? 'vista-primary-button font-bold'
+                                : 'font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                          >
+                            <span
+                              className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                                active ? 'bg-white/20 border-white/30' : item.badgeBg
+                              }`}
+                            >
+                              <Icon
+                                className={`w-3.5 h-3.5 ${active ? 'text-white' : item.iconColor}`}
+                              />
+                            </span>
+                            <span className="truncate">{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Active Extensions & Multi-PC Sync Card */}
+            <div className="p-3.5 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-xs">
+              {activeAddons.length > 0 && (
+                <div className="px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                  <div className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 text-[11px]">
+                    <Puzzle className="w-3.5 h-3.5" style={{ color: 'var(--aero-accent)' }} />
+                    {activeAddons.length} Modul Aktif
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5 line-clamp-2">
+                    {activeAddons.map((m) => m.name.replace('Modul ', '')).join(' · ')}
+                  </div>
+                </div>
+              )}
+
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/70 space-y-2">
+                <div className="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100 text-[11px]">
+                  <span className="flex items-center gap-1.5">
+                    <Monitor className="w-3.5 h-3.5" style={{ color: 'var(--aero-accent)' }} />
+                    Multi-PC &amp; HP
+                  </span>
+                  <span className="font-mono tabular-nums" style={{ color: 'var(--aero-accent)' }}>
+                    {connectedNodes.length} Node
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {pcLabel}
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void refreshNetworkInfo();
+                      setShowQrModal(true);
+                    }}
+                    className="vista-aero-button py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <QrCode className="w-3 h-3" style={{ color: 'var(--aero-accent)' }} />
+                    QR HP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPortalMode(true)}
+                    className="vista-aero-button py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Globe className="w-3 h-3" style={{ color: 'var(--aero-accent)' }} />
+                    Portal
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* Right Workspace Column */}
+          <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+            {/* Sleek Top Navigation Header */}
+            <header className="sticky top-0 z-30 h-14 px-3 sm:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-4 no-print shadow-xs">
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
                   aria-label="Buka Menu Modul"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="lg:hidden vista-aero-button p-1.5 rounded-md text-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
+                  className="lg:hidden vista-aero-button p-2 rounded-lg text-slate-800 dark:text-slate-100 cursor-pointer shrink-0"
                 >
                   <Menu className="w-4 h-4" />
                 </button>
@@ -631,33 +753,32 @@ export default function App() {
                   }
                   alt={`Logo ${settings.clinicName}`}
                   referrerPolicy="no-referrer"
-                  className="w-7 h-7 rounded-md object-cover border border-white/60 shadow-xs shrink-0"
+                  className="lg:hidden w-7 h-7 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                 />
-                <span className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
-                  {settings.clinicName}
-                </span>
-              </div>
-
-              <div className="hidden xl:flex items-center gap-3 text-xs text-slate-800 dark:text-slate-200">
-                <span className="font-mono tabular-nums whitespace-nowrap">
-                  Faskes {settings.kodeFaskes}
-                </span>
-                <span aria-hidden="true">·</span>
-                <div className="flex items-center gap-2 whitespace-nowrap">
-                  {currentUser.photoDataUrl && (
-                    <img
-                      src={currentUser.photoDataUrl}
-                      alt={currentUser.fullName}
-                      className="w-6 h-6 rounded-md object-cover border border-white/70 shadow-xs"
-                    />
-                  )}
-                  <span>
-                    {currentUser.fullName} ({currentUser.accountType === 'server' ? 'Akun Server' : 'Akun Klien'})
-                  </span>
+                <div className="min-w-0">
+                  <div className="font-display font-bold text-sm text-slate-900 dark:text-white truncate">
+                    <span className="lg:hidden">{settings.clinicName}</span>
+                    <span className="hidden lg:inline">{activeNavMeta?.label || settings.clinicName}</span>
+                  </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 mr-1">
+                  {currentUser.photoDataUrl && (
+                    <img
+                      src={currentUser.photoDataUrl}
+                      alt={currentUser.fullName}
+                      className="w-5 h-5 rounded-md object-cover shrink-0"
+                    />
+                  )}
+                  <span className="font-semibold truncate max-w-[160px]">{currentUser.fullName}</span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {currentUser.accountType === 'server' ? 'Server' : 'Klien'}
+                  </span>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -665,10 +786,10 @@ export default function App() {
                     setShowGuideModal(true);
                   }}
                   title="Petunjuk Teknis Penggunaan & Koneksi Server-Klien"
-                  className="vista-aero-button px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="vista-aero-button px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
-                  <span className="hidden md:inline">Panduan Teknis</span>
+                  <BookOpen className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                  <span className="hidden md:inline">Panduan</span>
                 </button>
 
                 <button
@@ -678,19 +799,19 @@ export default function App() {
                     setShowQrModal(true);
                   }}
                   title="QR Koneksi HP, Wi-Fi & Data Seluler"
-                  className="vista-aero-button px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="vista-aero-button px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <QrCode className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                  <span className="hidden sm:inline">HP &amp; Jaringan</span>
+                  <QrCode className="w-3.5 h-3.5" style={{ color: 'var(--aero-accent)' }} />
+                  <span className="hidden sm:inline">Jaringan</span>
                 </button>
 
-                <div className="flex items-center gap-1 bg-white/65 dark:bg-slate-800/75 border border-slate-300/70 dark:border-slate-600/60 rounded-md px-1.5 sm:px-2 py-1">
-                  <Palette className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
+                <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5">
+                  <Palette className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--aero-accent)' }} />
                   <select
                     aria-label="Ubah Tema UI"
                     value={settings.activeTheme}
                     onChange={(e) => void handleQuickThemeSwitch(e.target.value as ThemeId)}
-                    className="text-xs bg-transparent text-slate-900 dark:text-slate-100 focus:outline-none cursor-pointer max-w-[104px] sm:max-w-none"
+                    className="text-xs font-semibold bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[140px]"
                   >
                     {VISTA_THEMES.map((t) => (
                       <option key={t.id} value={t.id} className="bg-white dark:bg-slate-900">
@@ -703,7 +824,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="vista-aero-button px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="vista-aero-button px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 dark:text-rose-400 hover:border-rose-300 dark:hover:border-rose-800 flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Keluar</span>
@@ -711,107 +832,29 @@ export default function App() {
               </div>
             </header>
 
-            {/* Desktop Workspace Body: Sidebar + Main Viewport */}
-            <div className="flex-1 flex flex-col lg:flex-row min-h-0">
-              {/* Left Aero Glass Sidebar (Desktop) */}
-              <aside className="hidden lg:flex lg:w-64 shrink-0 border-r border-white/40 dark:border-slate-700/60 p-3.5 flex-col justify-between gap-4 bg-white/45 dark:bg-slate-900/55 no-print">
-                <nav className="grid grid-cols-1 gap-1">
-                  {navItems.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveTab(item.id)}
-                        className={`group w-full px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2.5 transition-all whitespace-nowrap cursor-pointer text-left ${
-                          active
-                            ? 'vista-primary-button font-semibold'
-                            : 'text-slate-800 dark:text-slate-200 hover:bg-white/65 dark:hover:bg-slate-800/75'
-                        }`}
-                      >
-                        <span
-                          className={`vista-icon-badge w-6 h-6 shrink-0 ${
-                            active ? 'vista-icon-badge-active' : ''
-                          }`}
-                        >
-                          <Icon
-                            className={`w-3.5 h-3.5 ${active ? 'text-white' : item.iconColor}`}
-                          />
-                        </span>
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-
-                {/* Active Add-on Extensions + Connected Multi-PC & HP Panel */}
-                <div className="space-y-3 pt-3 border-t border-slate-300/60 dark:border-slate-700/60 text-xs">
-                  {activeAddons.length > 0 && (
-                    <div className="space-y-1">
-                      <div className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <Puzzle className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                        Ekstensi Aktif ({activeAddons.length})
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {activeAddons.map((m) => m.name.replace('Modul ', '')).join(' · ')}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="p-3 rounded-lg bg-white/75 dark:bg-slate-900/75 border border-white/60 dark:border-slate-700/70 space-y-2">
-                    <div className="flex items-center justify-between font-semibold text-slate-800 dark:text-slate-100">
-                      <span className="flex items-center gap-1.5">
-                        <Monitor className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                        Sinkron Multi-PC &amp; HP
-                      </span>
-                      <span className="font-mono tabular-nums text-teal-700 dark:text-teal-400">
-                        {connectedNodes.length} Node
-                      </span>
-                    </div>
-                    <div className="text-slate-600 dark:text-slate-400 truncate">
-                      Node ini: {pcLabel}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void refreshNetworkInfo();
-                          setShowQrModal(true);
-                        }}
-                        className="vista-aero-button py-1.5 px-2 rounded-md text-[11px] font-medium text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <QrCode className="w-3 h-3 text-teal-700 dark:text-teal-400" />
-                        QR HP
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPortalMode(true)}
-                        className="vista-aero-button py-1.5 px-2 rounded-md text-[11px] font-medium text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Globe className="w-3 h-3 text-teal-700 dark:text-teal-400" />
-                        Daftar Online
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </aside>
-
-              {/* Main Clinical Content Viewport */}
-              <main
-                className={`flex-1 pb-20 lg:pb-6 bg-slate-50/92 dark:bg-slate-950/88 overflow-y-auto ${
-                  settings.uiPreferences?.density === 'compact'
-                    ? 'p-2 sm:p-3.5 lg:p-4'
-                    : 'p-3 sm:p-5 lg:p-6'
-                }`}
-              >
-                <div
-                  key={activeTab}
-                  className="vista-tab-enter"
-                >
-                  <div className="mb-4 sm:mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 no-print">
-                    <div>
-                      <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+            {/* Main Clinical Content Viewport */}
+            <main
+              className={`flex-1 pb-24 lg:pb-8 overflow-y-auto ${
+                settings.uiPreferences?.density === 'compact'
+                  ? 'p-2.5 sm:p-4 lg:p-5'
+                  : 'p-3 sm:p-5 lg:p-6'
+              }`}
+              style={{ background: 'var(--kw-canvas-bg)' }}
+            >
+              <div key={activeTab} className="vista-tab-enter max-w-[1480px] mx-auto">
+                {/* Vibrant Module Header Banner */}
+                <div className="kw-page-hero rounded-2xl p-4 sm:p-5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                  <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    {activeNavMeta && (() => {
+                      const ActiveIcon = activeNavMeta.icon;
+                      return (
+                        <div className="w-11 h-11 rounded-xl vista-primary-button flex items-center justify-center shrink-0">
+                          <ActiveIcon className="w-5 h-5 text-white" />
+                        </div>
+                      );
+                    })()}
+                    <div className="min-w-0">
+                      <h1 className="font-display text-base sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug">
                         {activeTab === 'queue' && 'Antrean Klinik, Daftar Online & WhatsApp'}
                         {activeTab === 'exam' && 'Pemeriksaan Pasien 1-Tab & Riwayat Rekam Medis'}
                         {activeTab === 'letters' &&
@@ -825,27 +868,28 @@ export default function App() {
                         {activeTab === 'analytics' && 'Dashboard Analitik Keputusan Medis Real-Time'}
                         {activeTab === 'patients' && 'Indeks Pasien & Manajemen Rekam Medis'}
                         {activeTab === 'satusehat' && 'Integrasi SATUSEHAT Kemenkes & Backup Data'}
-                        {activeTab === 'settings' && 'Pengaturan Font, Tema, Fitur On/Off, Tarif & Jaringan'}
+                        {activeTab === 'settings' && 'Pengaturan Logo, Alamat, Printer, Tema & Jaringan'}
                       </h1>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 truncate">
                         {settings.uiPreferences?.clinicTagline
                           ? `${settings.uiPreferences.clinicTagline} · `
                           : ''}
                         {settings.clinicAddress}, {settings.city} · Telp {settings.phone}
                       </p>
                     </div>
-
-                    {activeTab !== 'exam' && patients.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleStartExam(examPatientId || patients[0].id)}
-                        className="vista-aero-button px-3 py-1.5 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-100 flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap cursor-pointer"
-                      >
-                        <Stethoscope className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                        Buka Pemeriksaan 1-Tab
-                      </button>
-                    )}
                   </div>
+
+                  {activeTab !== 'exam' && patients.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleStartExam(examPatientId || patients[0].id)}
+                      className="vista-primary-button px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 self-start sm:self-auto whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      <Stethoscope className="w-4 h-4" />
+                      Periksa Pasien 1-Tab
+                    </button>
+                  )}
+                </div>
 
                   {activeTab === 'queue' && (
                     <QueueView
@@ -1115,16 +1159,15 @@ export default function App() {
                       }}
                     />
                   )}
-                </div>
-              </main>
-            </div>
+              </div>
+            </main>
           </div>
         </div>
       )}
 
       {/* Mobile / HP Bottom Sticky Quick-Nav Bar */}
       {token && currentUser && settings && !portalMode && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 vista-window-frame border-t border-white/50 dark:border-slate-700/70 px-1.5 pt-1.5 pb-safe flex items-center justify-around no-print">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-lg px-1.5 pt-1.5 pb-safe flex items-center justify-around no-print">
           {mobileBottomItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -1160,21 +1203,21 @@ export default function App() {
 
       {/* Mobile / HP Slide-Over Module Drawer */}
       {mobileMenuOpen && token && currentUser && settings && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex no-print">
-          <div className="w-72 max-w-[85vw] h-full vista-window-frame flex flex-col overflow-hidden vista-window-animate">
-            <div className="vista-titlebar px-4 py-3 flex items-center justify-between">
-              <span className="font-display text-sm font-bold text-slate-900 dark:text-white truncate">
+        <div className="lg:hidden fixed inset-0 z-50 bg-slate-950/60 flex no-print">
+          <div className="w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden vista-window-animate shadow-2xl">
+            <div className="px-4 py-3.5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 kw-brand-bar text-white">
+              <span className="font-display text-sm font-bold truncate">
                 Menu Modul Klinik
               </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 rounded hover:bg-white/40 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-1 bg-white/80 dark:bg-slate-900/90">
+            <div className="flex-1 overflow-y-auto p-3 space-y-1 bg-white dark:bg-slate-900">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -1186,13 +1229,13 @@ export default function App() {
                       setActiveTab(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`group w-full px-3 py-2.5 rounded-lg text-xs font-medium flex items-center gap-2.5 text-left cursor-pointer ${
+                    className={`group w-full px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 text-left cursor-pointer ${
                       active
-                        ? 'vista-primary-button font-semibold'
-                        : 'text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'vista-primary-button font-bold'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <span className={`vista-icon-badge w-6 h-6 shrink-0 ${active ? 'vista-icon-badge-active' : ''}`}>
+                    <span className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${active ? 'bg-white/20 border-white/30' : item.badgeBg}`}>
                       <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : item.iconColor}`} />
                     </span>
                     <span>{item.label}</span>
@@ -1221,8 +1264,8 @@ export default function App() {
 
       {/* Quick HP, Wi-Fi Router & Cellular QR Connect Modal */}
       {showQrModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-          <div className="w-full max-w-2xl vista-window-frame rounded-xl overflow-hidden vista-window-animate">
+        <div className="fixed inset-0 z-50 bg-slate-950/55 flex items-center justify-center p-4 no-print">
+          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xl vista-window-animate">
             <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between">
               <span className="font-display text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <QrCode className="w-4 h-4 text-teal-700 dark:text-teal-400" />
@@ -1323,8 +1366,8 @@ export default function App() {
 
       {/* Petunjuk Teknis & Koneksi Server-Klien Modal */}
       {showGuideModal && settings && (
-        <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-5xl vista-window-frame rounded-xl overflow-hidden vista-window-animate">
+        <div className="fixed inset-0 z-50 bg-slate-950/55 flex items-center justify-center p-4">
+          <div className="w-full max-w-5xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xl vista-window-animate">
             <div className="vista-titlebar px-4 py-2.5 flex items-center justify-between no-print">
               <span className="font-display text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-teal-700 dark:text-teal-400" />

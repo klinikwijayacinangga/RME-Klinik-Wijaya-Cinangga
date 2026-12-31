@@ -21,15 +21,10 @@
         "arch": ["x64"]
       },
       {
-        "target": "msi",
-        "arch": ["x64"]
-      },
-      {
         "target": "portable",
         "arch": ["x64"]
       }
-    ],
-    "artifactName": "Klinik-Wijaya-${version}-${target}.${ext}"
+    ]
   },
   "nsis": {
     "oneClick": false,
@@ -37,14 +32,19 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Klinik Wijaya"
+    "shortcutName": "Klinik Wijaya",
+    "artifactName": "Klinik-Wijaya-${version}-Setup-${arch}.${ext}"
+  },
+  "portable": {
+    "artifactName": "Klinik-Wijaya-${version}-Portable-${arch}.${ext}"
   },
   "msi": {
     "oneClick": false,
     "perMachine": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Klinik Wijaya"
+    "shortcutName": "Klinik Wijaya",
+    "artifactName": "Klinik-Wijaya-${version}-${arch}.${ext}"
   },
   "linux": {
     "icon": "electron/icon.png",

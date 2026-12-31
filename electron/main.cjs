@@ -10,7 +10,13 @@ let mainWindow = null;
 
 app.setName('Klinik Wijaya');
 if (process.platform === 'linux') {
+  // Smooth Chromium rendering & avoid shm/sandbox stalls on Linux Mint (Cinnamon/X11)
   app.commandLine.appendSwitch('no-sandbox');
+  app.commandLine.appendSwitch('disable-dev-shm-usage');
+  app.commandLine.appendSwitch('disable-gpu-sandbox');
+  if (process.env.KLINIK_DISABLE_GPU === '1') {
+    app.disableHardwareAcceleration();
+  }
 }
 
 function getLocalLanIp() {
@@ -25,30 +31,67 @@ function getLocalLanIp() {
   return '127.0.0.1';
 }
 
-function waitForServer(url, retries = 40) {
-  return new Promise((resolve, reject) => {
-    let attempts = 0;
-    const ping = () => {
-      attempts += 1;
-      const req = http.get(url, (res) => {
-        res.resume();
-        resolve();
-      });
-      req.on('error', () => {
-        if (attempts >= retries) {
-          reject(new Error('Server Klinik Wijaya tidak merespons tepat waktu.'));
-          return;
-        }
-        setTimeout(ping, 250);
-      });
-    };
-    ping();
+function checkServerAlive(url) {
+  return new Promise((resolve) => {
+    const req = http.get(url, { timeout: 1200 }, (res) => {
+      res.resume();
+      resolve(res.statusCode >= 200 && res.statusCode < 500);
+    });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve(false);
+    });
   });
 }
 
+function waitForServer(url, retries = 45) {
+  return new Promise((resolve, reject) => {
+    let attempts = 0;
+    const ping = async () => {
+      attempts += 1;
+      const alive = await checkServerAlive(url);
+      if (alive) {
+        resolve();
+        return;
+      }
+      if (attempts >= retries) {
+        reject(new Error('Server Klinik Wijaya tidak merespons tepat waktu.'));
+        return;
+      }
+      setTimeout(() => void ping(), 250);
+    };
+    void ping();
+  });
+}
+
+function writeErrorLog(err) {
+  try {
+    const dataDir = path.join(app.getPath('userData'), 'data');
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    const logPath = path.join(dataDir, 'electron-error.log');
+    const entry = `[${new Date().toISOString()}] ${err instanceof Error ? err.stack || err.message : String(err)}\n`;
+    fs.appendFileSync(logPath, entry, 'utf8');
+    return logPath;
+  } catch {
+    return '';
+  }
+}
+
 async function startEmbeddedBackend() {
+  const statusUrl = `http://127.0.0.1:${PORT}/api/auth/status`;
+  // Reuse already-running clinic server service if active
+  if (await checkServerAlive(statusUrl)) {
+    return;
+  }
+
   const appRoot = path.resolve(__dirname, '..');
   const dataDir = path.join(app.getPath('userData'), 'data');
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
 
   process.env.NODE_ENV = 'production';
   process.env.PORT = String(PORT);
@@ -63,7 +106,7 @@ async function startEmbeddedBackend() {
   }
 
   await import(pathToFileURL(bundledServer).href);
-  await waitForServer(`http://127.0.0.1:${PORT}/api/auth/status`);
+  await waitForServer(statusUrl);
 }
 
 function buildAppMenu() {
@@ -148,13 +191,19 @@ function createMainWindow() {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
+    show: false,
     title: 'Klinik Wijaya — Sistem Rekam Medis & SATUSEHAT',
     icon: iconPath,
-    backgroundColor: '#091520',
+    backgroundColor: '#f1f5f9',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      backgroundThrottling: false,
     },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow) mainWindow.show();
   });
 
   mainWindow.loadURL(`http://localhost:${PORT}/`);
@@ -195,9 +244,11 @@ if (!gotLock) {
       buildAppMenu();
       createMainWindow();
     } catch (err) {
+      const logPath = writeErrorLog(err);
+      const msg = err instanceof Error ? err.message : String(err);
       dialog.showErrorBox(
         'Gagal Memulai Klinik Wijaya',
-        err instanceof Error ? err.message : String(err)
+        logPath ? `${msg}\n\nLog error: ${logPath}` : msg
       );
       app.quit();
     }
